@@ -681,7 +681,6 @@ class VisitsRunView extends View {
         ? VisitForm.open(this.app, a, { form: v.form, edit: true, onSubmit: f => { this.store.updateVisitForm(a.id, f); Toast.show('تم حفظ التعديلات'); } })
         : VisitForm.open(this.app, a, { form: v.form, readonly: true }));
       $('.undo', act).addEventListener('click', async () => {
-        if (!Lock.need()) return;
         const ok = await Dialog.confirm({ title: 'التراجع عن الزيارة؟', text: bad ? 'ستُحذف أيضاً المخالفة المسجلة في هذه الزيارة.' : 'سيعود الوكيل إلى قائمة غير المزارين.', ok: 'تراجع', danger: true });
         if (ok) { this.store.undoVisit(a.id); Sound.play('del'); this.paint(r, a); this.sync(); }
       });
@@ -777,7 +776,7 @@ class ViolationsView extends View {
       return;
     }
     /* بوكس واحد لكل وكيل تُجمع فيه كل مخالفاته */
-    if (!this.admin) this.list.append(h('p', { class: 'ro-note', html: `${Icons.get('lock')}<span>عرض فقط. تعديل المخالفات وحذفها من لوحة التحكم.</span>` }));
+    if (!this.admin) this.list.append(h('p', { class: 'ro-note', html: `${Icons.get('lock')}<span>تعديل المخالفات من لوحة التحكم، أما الحذف فمتاح للجميع.</span>` }));
     groups.forEach((vs, id) => {
       const a = s.agent(id);
       const box = h('div', { class: 'vio vio-g' });
@@ -806,8 +805,8 @@ class ViolationsView extends View {
     const node = h('div', { class: 'dlg viol-edit' },
       h('h2', {}, a.name), h('p', { class: 'muted' }, `${this.store.centerName(a.center)} - ${Fmt.when(v.at)}`),
       h('label', { class: 'field' }, h('span', {}, 'نوع المخالفة'), ta), att.el,
-      ro ? h('p', { class: 'ro-note', html: `${Icons.get('lock')}<span>عرض فقط. التعديل من لوحة التحكم.</span>` }) : null,
-      h('div', { class: 'dlg-actions' }, ro ? null : save, ro ? null : del, h('button', { class: 'btn ghost', onclick: () => m.close() }, 'إغلاق')));
+      ro ? h('p', { class: 'ro-note', html: `${Icons.get('lock')}<span>التعديل من لوحة التحكم. الإزالة متاحة.</span>` }) : null,
+      h('div', { class: 'dlg-actions' }, ro ? null : save, del, h('button', { class: 'btn ghost', onclick: () => m.close() }, 'إغلاق')));
     save.addEventListener('click', () => {
       const t = ta.value.trim(); if (!t) { Toast.show('اكتب نوع المخالفة', 'error'); return; }
       this.store.updateViolation(v.id, { type: t, photo: att.photo, loc: att.loc }); Toast.show('تم حفظ التعديل'); m.close();

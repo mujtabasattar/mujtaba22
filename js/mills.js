@@ -229,7 +229,6 @@ class MillsView extends View {
         : MillForm.open(this.app, name, { form: v.form, readonly: true }));
       $('.rate', act).addEventListener('click', () => MillResult.open(this.app, name));
       $('.undo', act).addEventListener('click', async () => {
-        if (!Lock.need()) return;
         if (await Dialog.confirm({ title: 'التراجع عن الزيارة؟', text: 'ستعود المطحنة إلى قائمة غير المزارة.', ok: 'تراجع', danger: true })) { s.undoMillVisit(name); Sound.play('del'); this.paint(r, name); this.sync(); }
       });
     } else {
