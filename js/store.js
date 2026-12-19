@@ -87,6 +87,18 @@ class Store extends EventTarget {
     this.db.mills.forEach(m => { if (m.ratedAt) { m.rating = null; m.ratedAt = null; } });
     this.emit(); return n;
   }
+  /* حذف كل الزيارات من كل مكان: الوكلاء والمطاحن واللجان ومخالفاتها، ومعها سجل الرحلات إن طُلب. يرجع عدد التقارير المحذوفة */
+  clearAllVisits({ history = false } = {}) {
+    const d = this.db;
+    let n = Object.keys(d.visits).length + Object.keys(d.millVisits).length;
+    const ids = new Set();
+    Object.values(d.visits).forEach(v => (v.violIds || []).forEach(id => ids.add(id)));
+    d.violations = d.violations.filter(v => !ids.has(v.id));
+    d.visits = {}; d.tripStart = {}; d.committees = {}; d.millVisits = {};
+    d.mills.forEach(m => { if (m.ratedAt) { m.rating = null; m.ratedAt = null; } });
+    if (history) { n += d.trips.length; d.trips = []; }
+    this.emit(); return n;
+  }
   /* حذف زيارات مركز وقائمته ولجنته لبدء رحلة جديدة */
   clearCenter(center) {
     this.agentsOf(center).forEach(a => { if (this.db.visits[a.id]) this.undoVisit(a.id); });

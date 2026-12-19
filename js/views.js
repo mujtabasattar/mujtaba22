@@ -589,17 +589,19 @@ class VisitsPickView extends View {
     sel.addEventListener('change', () => { btn.disabled = !sel.value; });
     btn.addEventListener('click', () => sel.value && this.app.go(`#/visits/${sel.value}`));
     $('.reset-reports', el).addEventListener('click', () => {
-      if (!Lock.need()) return;
       const node = h('div', { class: 'dlg' }, h('h2', {}, 'مسح التقارير'), h('p', {}, 'تُمسح الزيارات المسجلة وتُرجع كأنها لم تتم، وتُحذف المخالفات المرتبطة بها. لا يمكن التراجع.'),
         h('div', { class: 'dlg-actions col' },
-          ...[['agents', 'كل الوكلاء (كل المراكز)'], ['mills', 'كل المطاحن'], ['all', 'الكل: الوكلاء والمطاحن']].map(([k, t]) =>
+          ...[['agents', 'كل الوكلاء (كل المراكز)'], ['mills', 'كل المطاحن'], ['all', 'الكل: الوكلاء والمطاحن'], ['everything', 'حذف الكل نهائياً: كل الزيارات واللجان وسجل الرحلات']].map(([k, t]) =>
             h('button', { class: 'btn danger wide', onclick: async () => {
               m.close();
               const ok = await Dialog.confirm({ title: 'تأكيد المسح', text: t, ok: 'نعم، امسح', danger: true });
               if (!ok) return;
               let n = 0;
-              if (k !== 'mills') n += s.resetVisits();
-              if (k !== 'agents') n += s.resetMillVisits();
+              if (k === 'everything') n = s.clearAllVisits({ history: true });
+              else {
+                if (k !== 'mills') n += s.resetVisits();
+                if (k !== 'agents') n += s.resetMillVisits();
+              }
               Sound.play('del'); Toast.show(n ? `تم مسح ${n} تقرير` : 'لا توجد تقارير لمسحها', 'del'); this.app.go(location.hash);
             } }, t)),
           h('button', { class: 'btn ghost wide', onclick: () => m.close() }, 'إلغاء')));
@@ -620,12 +622,11 @@ class VisitsRunView extends View {
     this.printVisited = async () => {
       const rows = s.visitedRows(center);
       if (!rows.length) return Toast.show('لا توجد زيارات لطباعتها بعد', 'error');
-      const o = await Printer.ask({ forms: true, onDelete: Lock.open ? () => { s.clearCenter(center); this.app.go(location.hash); } : null });
+      const o = await Printer.ask({ forms: true, onDelete: () => { s.clearCenter(center); this.app.go(location.hash); } });
       if (o) Printer.dispatch(o, { title: 'تقرير زيارة وكلاء التموين', subtitle: `مركز تموين ${s.centerName(center)} - ${center}`, rows });
     };
     $('[data-act=print]', el).addEventListener('click', this.printVisited);
     $('[data-act=reset]', el).addEventListener('click', async () => {
-      if (!Lock.need()) return;
       if (!s.visitedRows(center).length) return Toast.show('لا توجد تقارير لمسحها', 'error');
       const ok = await Dialog.confirm({ title: 'مسح تقارير هذا المركز؟', text: `ستُرجع زيارات مركز ${s.centerName(center)} كأنها لم تتم، وتُحذف مخالفاتها. لا يمكن التراجع.`, ok: 'مسح', danger: true });
       if (!ok) return;

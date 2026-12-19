@@ -176,12 +176,11 @@ class MillsView extends View {
     this.print = async () => {
       const rows = s.millRows();
       if (!rows.length) return Toast.show('لا توجد زيارات لطباعتها بعد', 'error');
-      const o = await Printer.ask({ forms: true, onDelete: Lock.open ? () => { s.clearMills(); this.app.go(location.hash); } : null });
+      const o = await Printer.ask({ forms: true, onDelete: () => { s.clearMills(); this.app.go(location.hash); } });
       if (o) Printer.dispatch(o, { kind: 'mill', title: 'تقرير زيارة المطاحن', subtitle: 'فرع رقابة ميسان', rows, blank: MillSpec.blank('') });
     };
     $('[data-act=print]', el).addEventListener('click', this.print);
     $('[data-act=reset]', el).addEventListener('click', async () => {
-      if (!Lock.need()) return;
       if (!s.millRows().length) return Toast.show('لا توجد تقارير لمسحها', 'error');
       const ok = await Dialog.confirm({ title: 'مسح تقارير المطاحن؟', text: 'ستُرجع كل المطاحن كأنها لم تُزر، وتُمسح تقييماتها الناتجة عن الزيارات. لا يمكن التراجع.', ok: 'مسح', danger: true });
       if (!ok) return;
