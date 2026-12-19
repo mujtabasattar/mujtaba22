@@ -93,6 +93,17 @@ class SettingsView extends View {
         </div>
       </section>
       <section class="set-card">
+        <h2>رمز الدخول</h2>
+        <p class="muted">غيّر الرمز المكوّن من 4 أرقام. يُحفظ مشفّراً على هذا الجهاز فقط.</p>
+        <form class="pin-form" novalidate>
+          <label class="field"><span>الرمز الحالي</span><input name="o" type="password" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr"></label>
+          <label class="field"><span>الرمز الجديد</span><input name="n" type="password" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr"></label>
+          <label class="field"><span>تأكيد الرمز الجديد</span><input name="c" type="password" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr"></label>
+          <p class="err" role="alert" hidden></p>
+          <button class="btn primary" type="submit">${Icons.get('key')} تغيير الرمز</button>
+        </form>
+      </section>
+      <section class="set-card">
         <h2>تصدير إلى إكسل</h2>
         <p class="muted">ملف واحد بثلاث أوراق: الوكلاء، المخالفات، الرحلات.</p>
         <div class="set-actions"><button class="btn primary" data-a="xlsx">${Icons.get('sheet')} تصدير ملف إكسل</button></div>
@@ -100,13 +111,20 @@ class SettingsView extends View {
     $('[data-a=export]', el).addEventListener('click', () => this.backup());
     $('[data-a=import]', el).addEventListener('click', () => this.restore());
     $('[data-a=xlsx]', el).addEventListener('click', () => this.excel());
+    const pf = $('.pin-form', el), pe = $('.err', pf);
+    pf.addEventListener('submit', async e => {
+      e.preventDefault();
+      const bad = m => { pe.textContent = m; pe.hidden = false; };
+      if (!(await Auth.checkPin(pf.o.value))) return bad('الرمز الحالي غير صحيح');
+      if (!/^\d{4}$/.test(pf.n.value)) return bad('الرمز الجديد يجب أن يكون 4 أرقام');
+      if (pf.n.value !== pf.c.value) return bad('تأكيد الرمز غير مطابق');
+      await Auth.setPin(pf.n.value); pf.reset(); pe.hidden = true; Toast.show('تم تغيير الرمز');
+    });
     return el;
   }
 
   backup() {
-    const blob = new Blob([JSON.stringify(this.store.exportData())], { type: 'application/json' });
-    Files.download(`maysan-backup-${Files.stamp()}.json`, blob);
-    localStorage.setItem('maysan.lastBackup', String(Date.now()));
+    Files.backup(this.store);
     Toast.show('تم حفظ النسخة الاحتياطية');
   }
 

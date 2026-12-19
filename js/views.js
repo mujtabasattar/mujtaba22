@@ -109,9 +109,14 @@ class LoginView extends View {
       else if (code.length < 4) code += k;
       paint();
       if (code.length === 4) {
-        if (code === Auth.PIN) { this.app.login(false); return; }
-        err.hidden = false; card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
-        setTimeout(() => { code = ''; paint(); }, 350);
+        const entered = code, left = Auth.lockLeft();
+        if (left) { err.textContent = `محاولات كثيرة، انتظر ${Math.ceil(left / 1000)} ثانية`; err.hidden = false; code = ''; paint(); return; }
+        Auth.checkPin(entered).then(ok => {
+          if (ok) { Auth.ok(); this.app.login(false); return; }
+          Auth.fail(); err.textContent = Auth.lockLeft() ? 'محاولات كثيرة، انتظر 30 ثانية' : 'الرمز غير صحيح';
+          err.hidden = false; card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake');
+          setTimeout(() => { code = ''; paint(); }, 350);
+        });
       }
     };
     el.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
@@ -128,6 +133,9 @@ class HomeView extends View {
     const last = s.lastTrip;
     const kc = s.kindCounts();
     const inProg = s.centers.map(c => ({ c, p: s.progress(c.no) })).filter(x => x.p.done > 0);
+    const lb = +localStorage.getItem('maysan.lastBackup') || 0;
+    const changed = s.violations.length || Object.keys(s.db.visits || {}).length || s.db.trips.length;
+    const backupDue = changed && (!lb || Date.now() - lb > 7 * 864e5);
     el.innerHTML = `
       <header class="hello">
         <img src="icons/icon-192.png" alt="" width="56" height="56">
@@ -144,6 +152,7 @@ class HomeView extends View {
         <div><dt>وكلاء الطحين</dt><dd>${kc.flour}</dd></div>
         <div><dt>بوكالتين</dt><dd>${kc.both}</dd></div>
       </dl>
+      ${backupDue ? `<div class="backup-warn" role="alert"><span>${lb ? 'مضى أكثر من 7 أيام على آخر نسخة احتياطية.' : 'لا توجد نسخة احتياطية. بياناتك على هذا الجهاز فقط.'}</span><button type="button" class="btn primary" data-act="backup-now">${Icons.get('download')} حفظ الآن</button></div>` : ''}
       <a class="tile hero-tile" href="#/visits">
         <span class="tile-ic">${Icons.get('route')}</span>
         <span><strong>بدء زيارة ميدانية</strong><small>${inProg.length ? `لديك ${inProg.length} رحلة غير مكتملة` : 'اختر المركز وسجّل زيارات الوكلاء'}</small></span>
@@ -157,10 +166,14 @@ class HomeView extends View {
         <a class="tile" href="#/settings"><span class="tile-ic">${Icons.get('gear')}</span><strong>الإعدادات</strong></a>
         <a class="tile" href="#/about"><span class="tile-ic">${Icons.get('badge')}</span><strong>حول</strong></a>
         <a class="tile" href="#/admin"><span class="tile-ic">${Icons.get('key')}</span><strong>لوحة التحكم</strong></a>
+        <a class="tile" href="#/settings" data-act="backup"><span class="tile-ic">${Icons.get('download')}</span><strong>نسخة احتياطية</strong></a>
       </div>
       ${last ? `<section class="last-trip"><h2>آخر رحلة</h2><div class="lt-body"></div></section>` : ''}
       <button class="btn ghost install" hidden>${Icons.get('download')} تثبيت التطبيق على الجهاز</button>`;
     $('[data-act=logout]', el).addEventListener('click', () => this.app.logout());
+    const doBackup = () => { Files.backup(this.store); Toast.show('تم حفظ النسخة الاحتياطية'); const w = $('.backup-warn', el); if (w) w.remove(); };
+    $('[data-act=backup]', el).addEventListener('click', e => { e.preventDefault(); doBackup(); });
+    const bn = $('[data-act=backup-now]', el); if (bn) bn.addEventListener('click', doBackup);
     if (last) {
       const t = Tier.of(last.score), b = $('.lt-body', el);
       b.innerHTML = `${Balloon.html(last.score, { size: 44 })}<div><strong>${esc(this.store.centerName(last.center))}</strong>

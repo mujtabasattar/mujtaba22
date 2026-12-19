@@ -518,3 +518,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .admin .amain{flex:1;min-width:0;display:flex;flex-direction:column}.admin .amain small{color:var(--muted)}
 .admin-tabs{margin:12px 0}.admin .srows{margin-top:10px}.admin .sadd{flex-wrap:wrap}.admin .sadd input{flex:1 1 140px}
 .admin a.btn{display:flex;justify-content:center;align-items:center;gap:8px;text-decoration:none;margin-bottom:10px}
+
+.backup-warn{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;border-radius:16px;border:1px solid rgba(242,184,75,.45);background:rgba(242,184,75,.1);font-size:14px}
+.backup-warn .btn{padding:8px 14px;font-size:13px}
+.pin-form .err{color:#ff8a8a;margin:6px 0}

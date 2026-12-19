@@ -1,4 +1,4 @@
-const CACHE = 'maysan-agents-v15';
+const CACHE = 'maysan-agents-v16';
 const ASSETS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/data.js', 'js/util.js', 'js/tools.js', 'js/store.js', 'js/ui.js', 'js/views.js', 'js/views2.js','js/form.js','js/sync.js','js/mills.js','js/admin.js','js/pdf.js','icons/ministry-logo.png', 'js/app.js',
