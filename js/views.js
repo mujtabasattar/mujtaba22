@@ -571,6 +571,7 @@ class VisitsPickView extends View {
         <button type="button" class="tile vt" data-t="agents"><span class="tile-ic">${Icons.get('users')}</span><strong>وكلاء</strong><small>${prog.length ? 'رحلات غير مكتملة: ' + prog.length : 'زيارة وكلاء التموين'}</small></button>
         <button type="button" class="tile vt" data-t="mills"><span class="tile-ic">${Icons.get('mill')}</span><strong>مطاحن</strong><small>${mp ? 'تم تقييم ' + mp + ' من ' + mn.length : 'زيارة وتقييم المطاحن'}</small></button>
       </div>
+      <button type="button" class="btn danger wide reset-reports">${Icons.get('trash')} مسح التقارير وإعادة الزيارات من جديد</button>
       <div class="agents-part" hidden>
       <div class="pick-card">
         <label class="field big"><span>اختر المركز</span>
@@ -587,6 +588,23 @@ class VisitsPickView extends View {
     }));
     sel.addEventListener('change', () => { btn.disabled = !sel.value; });
     btn.addEventListener('click', () => sel.value && this.app.go(`#/visits/${sel.value}`));
+    $('.reset-reports', el).addEventListener('click', () => {
+      if (!Lock.need()) return;
+      const node = h('div', { class: 'dlg' }, h('h2', {}, 'مسح التقارير'), h('p', {}, 'تُمسح الزيارات المسجلة وتُرجع كأنها لم تتم، وتُحذف المخالفات المرتبطة بها. لا يمكن التراجع.'),
+        h('div', { class: 'dlg-actions col' },
+          ...[['agents', 'كل الوكلاء (كل المراكز)'], ['mills', 'كل المطاحن'], ['all', 'الكل: الوكلاء والمطاحن']].map(([k, t]) =>
+            h('button', { class: 'btn danger wide', onclick: async () => {
+              m.close();
+              const ok = await Dialog.confirm({ title: 'تأكيد المسح', text: t, ok: 'نعم، امسح', danger: true });
+              if (!ok) return;
+              let n = 0;
+              if (k !== 'mills') n += s.resetVisits();
+              if (k !== 'agents') n += s.resetMillVisits();
+              Sound.play('del'); Toast.show(n ? `تم مسح ${n} تقرير` : 'لا توجد تقارير لمسحها', 'del'); this.app.go(location.hash);
+            } }, t)),
+          h('button', { class: 'btn ghost wide', onclick: () => m.close() }, 'إلغاء')));
+      const m = Modal.open(node, { variant: 'dialog' });
+    });
     return el;
   }
 }
@@ -598,7 +616,7 @@ class VisitsRunView extends View {
     if (!s.centers.some(c => c.no === center)) { setTimeout(() => this.app.go('#/visits'), 0); return h('div'); }
     this.center = center;
     const el = h('section', { class: 'visits-run' });
-    el.append(this.header(s.centerName(center), { back: '#/visits', actions: `<button class="icon-btn" data-act="print" aria-label="طباعة تقرير الزيارات">${Icons.get('printer')}</button>` }));
+    el.append(this.header(s.centerName(center), { back: '#/visits', actions: `<button class="icon-btn" data-act="reset" aria-label="مسح تقارير هذا المركز">${Icons.get('trash')}</button><button class="icon-btn" data-act="print" aria-label="طباعة تقرير الزيارات">${Icons.get('printer')}</button>` }));
     this.printVisited = async () => {
       const rows = s.visitedRows(center);
       if (!rows.length) return Toast.show('لا توجد زيارات لطباعتها بعد', 'error');
@@ -606,6 +624,13 @@ class VisitsRunView extends View {
       if (o) Printer.dispatch(o, { title: 'تقرير زيارة وكلاء التموين', subtitle: `مركز تموين ${s.centerName(center)} - ${center}`, rows });
     };
     $('[data-act=print]', el).addEventListener('click', this.printVisited);
+    $('[data-act=reset]', el).addEventListener('click', async () => {
+      if (!Lock.need()) return;
+      if (!s.visitedRows(center).length) return Toast.show('لا توجد تقارير لمسحها', 'error');
+      const ok = await Dialog.confirm({ title: 'مسح تقارير هذا المركز؟', text: `ستُرجع زيارات مركز ${s.centerName(center)} كأنها لم تتم، وتُحذف مخالفاتها. لا يمكن التراجع.`, ok: 'مسح', danger: true });
+      if (!ok) return;
+      const n = s.resetVisits(center); Sound.play('del'); Toast.show(`تم مسح ${n} تقرير`, 'del'); this.app.go(location.hash);
+    });
     const kc = s.kindCounts(center);
     el.insertAdjacentHTML('beforeend', `
       <dl class="facts k3 sm"><div><dt>وكلاء الغذائية</dt><dd>${kc.food}</dd></div><div><dt>وكلاء الطحين</dt><dd>${kc.flour}</dd></div><div><dt>بوكالتين</dt><dd>${kc.both}</dd></div></dl>`);

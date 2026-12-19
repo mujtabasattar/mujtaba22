@@ -172,7 +172,7 @@ class MillPrint {
 class MillsView extends View {
   render() {
     const s = this.store, el = h('section', { class: 'visits-run' });
-    el.append(this.header('زيارة وتقييم المطاحن', { back: '#/visits', actions: `<button class="icon-btn" data-act="print" aria-label="طباعة تقرير المطاحن">${Icons.get('printer')}</button>` }));
+    el.append(this.header('زيارة وتقييم المطاحن', { back: '#/visits', actions: `<button class="icon-btn" data-act="reset" aria-label="مسح تقارير المطاحن">${Icons.get('trash')}</button><button class="icon-btn" data-act="print" aria-label="طباعة تقرير المطاحن">${Icons.get('printer')}</button>` }));
     this.print = async () => {
       const rows = s.millRows();
       if (!rows.length) return Toast.show('لا توجد زيارات لطباعتها بعد', 'error');
@@ -180,6 +180,13 @@ class MillsView extends View {
       if (o) Printer.dispatch(o, { kind: 'mill', title: 'تقرير زيارة المطاحن', subtitle: 'فرع رقابة ميسان', rows, blank: MillSpec.blank('') });
     };
     $('[data-act=print]', el).addEventListener('click', this.print);
+    $('[data-act=reset]', el).addEventListener('click', async () => {
+      if (!Lock.need()) return;
+      if (!s.millRows().length) return Toast.show('لا توجد تقارير لمسحها', 'error');
+      const ok = await Dialog.confirm({ title: 'مسح تقارير المطاحن؟', text: 'ستُرجع كل المطاحن كأنها لم تُزر، وتُمسح تقييماتها الناتجة عن الزيارات. لا يمكن التراجع.', ok: 'مسح', danger: true });
+      if (!ok) return;
+      const n = s.resetMillVisits(); Sound.play('del'); Toast.show(`تم مسح ${n} تقرير`, 'del'); this.app.go(location.hash);
+    });
     const com = s.committee('mills');
     if (!com) {
       el.append(h('div', { class: 'com-box' }, h('h2', { class: 'sub' }, 'اختيار اللجنة'),

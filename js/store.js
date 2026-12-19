@@ -73,6 +73,20 @@ class Store extends EventTarget {
       return { name: n, notes: '', at: v.at, form: v.form, committee: v.committee || null, viols: MillSpec.negatives(v.form).map(x => ({ type: x.type, at: v.at })) };
     });
   }
+  /* مسح تقارير الزيارات وإرجاع الوكلاء كأنهم لم يُزاروا (center = null لكل المراكز). اللجنة تبقى */
+  resetVisits(center = null) {
+    const list = center ? this.agentsOf(center) : this.agents;
+    let n = 0;
+    list.forEach(a => { if (this.db.visits[a.id]) { this.undoVisit(a.id); n++; } });
+    return n;
+  }
+  /* مسح تقارير المطاحن وتقييماتها الناتجة عن الزيارات */
+  resetMillVisits() {
+    const n = Object.keys(this.db.millVisits).length;
+    this.db.millVisits = {};
+    this.db.mills.forEach(m => { if (m.ratedAt) { m.rating = null; m.ratedAt = null; } });
+    this.emit(); return n;
+  }
   /* حذف زيارات مركز وقائمته ولجنته لبدء رحلة جديدة */
   clearCenter(center) {
     this.agentsOf(center).forEach(a => { if (this.db.visits[a.id]) this.undoVisit(a.id); });
