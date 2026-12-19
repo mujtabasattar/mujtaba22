@@ -262,10 +262,10 @@ class Printer {
     const url = f => new URL(f, document.baseURI).href;
     const e = esc, withNotes = !!opts.notes;
     const bad = rows.filter(r => r.viols.length).length;
-    const dt = ts => ts ? Fmt.when(ts) : '<span class="no">لم تتم الزيارة</span>';
+    const dt = ts => ts ? Fmt.whenAr(ts) : '<span class="no">لم تتم الزيارة</span>';
     const body = rows.map((r, i) => `<tr>
-      <td class="n">${i + 1}</td><td class="nm">${e(r.name)}</td><td class="dt">${r.at ? e(Fmt.when(r.at)) : '<span class="no">لم تتم الزيارة</span>'}</td>
-      <td class="vl">${r.viols.length ? r.viols.map(v => `<div class="v">${e(v.type)}${opts.violDates ? `<small> (${e(Fmt.when(v.at))})</small>` : ''}</div>`).join('') : '<span class="ok">لا توجد مخالفة</span>'}</td>
+      <td class="n">${i + 1}</td><td class="nm">${e(r.name)}</td><td class="dt">${r.at ? e(Fmt.whenAr(r.at)) : '<span class="no">لم تتم الزيارة</span>'}</td>
+      <td class="vl">${r.viols.length ? r.viols.map(v => `<div class="v">${e(v.type)}${opts.violDates ? `<small> (${e(Fmt.whenAr(v.at))})</small>` : ''}</div>`).join('') : '<span class="ok">لا توجد مخالفة</span>'}</td>
       ${withNotes ? `<td class="nt">${e(r.notes || '')}</td>` : ''}</tr>`).join('');
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${e(title)}</title><style>
       @font-face{font-family:"Readex Pro";src:url(${url('fonts/readex-arabic.woff2')}) format("woff2");font-weight:100 700;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
@@ -297,7 +297,7 @@ class Printer {
       .sum div{flex:1;padding:7px 10px;border:1px solid #b9c7e6;background:#f8faff;text-align:center}
       .sum b{display:block;font-size:14pt;color:#1e3a8a}
       </style></head><body>
-      <div class="hd"><div><h1>${e(title)}</h1><p class="sub">${e(subtitle)}</p></div><div class="meta">تاريخ الطباعة<br>${e(Fmt.when(Date.now()))}</div></div>
+      <div class="hd"><div><h1>${e(title)}</h1><p class="sub">${e(subtitle)}</p></div><div class="meta">تاريخ الطباعة<br>${e(Fmt.whenAr(Date.now()))}</div></div>
       <table><colgroup><col style="width:34px"></colgroup><thead><tr><th class="n" style="color:#fff">ت</th><th>${opts.mill ? 'اسم المطحنة' : 'اسم الوكيل'}</th><th>تاريخ الزيارة</th><th>المخالفات</th>${withNotes ? '<th>ملاحظات</th>' : ''}</tr></thead><tbody>${body}</tbody></table>
       <div class="sum"><div><b>${rows.length}</b>${opts.mill ? 'عدد المطاحن' : 'عدد الوكلاء'}</div><div><b>${rows.length - bad}</b>بلا مخالفات</div><div><b>${bad}</b>عليهم مخالفات</div></div>
       </body></html>`;

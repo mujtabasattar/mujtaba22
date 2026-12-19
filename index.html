@@ -3,29 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>قاعدة بيانات الوكلاء - محافظة ميسان</title>
-<meta name="claude:search" content="Arabic right-to-left mobile web app for browsing and editing a database of food-ration agents in Maysan province, with ratings shown as glowing balloons, field visit logging and violation tracking. Dark blue interface. Also known as agent registry or inspection tracker.">
+<title>قاعدة بيانات الوكلاء والمطاحن - محافظة ميسان</title>
+<meta name="claude:search" content="Arabic, English and Kurdish mobile web app for the agents and flour mills database of the Commercial and Financial Control Department, Maysan branch: browse food-ration agents and government/private mills, log field visits and mill evaluations, track violations; editing only from the admin control panel. Day and night themes. Also known as agent registry, mills registry or inspection tracker.">
 <meta name="theme-color" content="#04151a">
-<meta name="description" content="قاعدة بيانات وكلاء المواد الغذائية في محافظة ميسان">
+<meta name="description" content="قاعدة بيانات الوكلاء والمطاحن - دائرة الرقابة التجارية والمالية فرع ميسان">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="وكلاء ميسان">
+<meta name="apple-mobile-web-app-title" content="الوكلاء والمطاحن">
 <link rel="preload" href="fonts/readex-arabic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/fx.css">
+<script>
+/* تطبيق اللغة والوضع قبل الرسم لتجنب الوميض */
+(function(){try{var t=localStorage.getItem('maysan.theme')||'dark',l=localStorage.getItem('maysan.lang')||'ar',d=document.documentElement;
+d.dataset.theme=t;d.dataset.lang=l;d.lang=l==='ku'?'ckb':l;d.dir=l==='en'?'ltr':'rtl';
+if(t==='light')document.querySelector('meta[name=theme-color]').content='#eef6f4';}catch(e){}})();
+</script>
 </head>
 <body>
 <div id="app" class="app">
+  <header id="brand" class="brand"></header>
   <main id="view" class="view" tabindex="-1"></main>
   <nav id="tabbar" class="tabbar" aria-label="القائمة الرئيسية" hidden></nav>
 </div>
 <div id="toasts" class="toasts" aria-live="polite"></div>
 <noscript>يحتاج هذا التطبيق إلى تفعيل جافاسكربت.</noscript>
 <script src="js/data.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/i18n-dict.js"></script>
 <script src="js/util.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/tools.js"></script>
 <script src="js/store.js"></script>
 <script src="js/ui.js"></script>
@@ -34,6 +45,7 @@
 <script src="js/form.js"></script>
 <script src="js/admin.js"></script>
 <script src="js/mills.js"></script>
+<script src="js/millsdb.js"></script>
 <script src="js/pdf.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/app.js"></script>

@@ -83,25 +83,20 @@ class SettingsView extends View {
     const kb = Math.round((localStorage.getItem(Store.KEY) || '').length / 1024);
     const lb = localStorage.getItem('maysan.lastBackup');
     el.insertAdjacentHTML('beforeend', `
+      <section class="set-card prefs">
+        <h2>المظهر واللغة</h2>
+        <div class="field"><span>اللغة</span><div class="seg s3">${Object.entries(I18n.LANGS).map(([k, x]) => `<button type="button" class="seg-b pos" data-l="${k}" data-noi18n>${x.name}</button>`).join('')}</div></div>
+        <div class="field"><span>الوضع</span><div class="seg"><button type="button" class="seg-b pos" data-th="light">${Icons.get('sun')} نهاري</button><button type="button" class="seg-b pos" data-th="dark">${Icons.get('moon')} ليلي</button></div></div>
+        <div class="field"><span>الأصوات</span><div class="seg"><button type="button" class="seg-b pos" data-snd="1">${Icons.get('sound')} تشغيل</button><button type="button" class="seg-b pos" data-snd="0">${Icons.get('mute')} كتم</button></div></div>
+      </section>
       <section class="set-card">
         <h2>النسخ الاحتياطي</h2>
         <p class="muted">كل بياناتك محفوظة على هذا الجهاز فقط. احتفظ بنسخة قبل مسح بيانات المتصفح أو تغيير الجهاز.</p>
         <p class="muted">${lb ? `آخر نسخة: ${esc(Fmt.when(+lb))}` : 'لم تُحفظ نسخة احتياطية بعد.'} - حجم البيانات ${kb} كيلوبايت</p>
         <div class="set-actions">
           <button class="btn primary" data-a="export">${Icons.get('download')} حفظ نسخة احتياطية</button>
-          <button class="btn" data-a="import">${Icons.get('upload')} استرجاع من نسخة</button>
+          <a class="btn" href="#/admin/system">${Icons.get('lock')} استرجاع من نسخة</a>
         </div>
-      </section>
-      <section class="set-card">
-        <h2>رمز الدخول</h2>
-        <p class="muted">غيّر الرمز المكوّن من 4 أرقام. يُحفظ مشفّراً على هذا الجهاز فقط.</p>
-        <form class="pin-form" novalidate>
-          <label class="field"><span>الرمز الحالي</span><input name="o" type="password" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr"></label>
-          <label class="field"><span>الرمز الجديد</span><input name="n" type="password" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr"></label>
-          <label class="field"><span>تأكيد الرمز الجديد</span><input name="c" type="password" inputmode="numeric" maxlength="4" autocomplete="off" dir="ltr"></label>
-          <p class="err" role="alert" hidden></p>
-          <button class="btn primary" type="submit">${Icons.get('key')} تغيير الرمز</button>
-        </form>
       </section>
       <section class="set-card">
         <h2>تصدير إلى إكسل</h2>
@@ -109,17 +104,21 @@ class SettingsView extends View {
         <div class="set-actions"><button class="btn primary" data-a="xlsx">${Icons.get('sheet')} تصدير ملف إكسل</button></div>
       </section>`);
     $('[data-a=export]', el).addEventListener('click', () => this.backup());
-    $('[data-a=import]', el).addEventListener('click', () => this.restore());
     $('[data-a=xlsx]', el).addEventListener('click', () => this.excel());
-    const pf = $('.pin-form', el), pe = $('.err', pf);
-    pf.addEventListener('submit', async e => {
-      e.preventDefault();
-      const bad = m => { pe.textContent = m; pe.hidden = false; };
-      if (!(await Auth.checkPin(pf.o.value))) return bad('الرمز الحالي غير صحيح');
-      if (!/^\d{4}$/.test(pf.n.value)) return bad('الرمز الجديد يجب أن يكون 4 أرقام');
-      if (pf.n.value !== pf.c.value) return bad('تأكيد الرمز غير مطابق');
-      await Auth.setPin(pf.n.value); pf.reset(); pe.hidden = true; Toast.show('تم تغيير الرمز');
+    const pref = $('.prefs', el);
+    const paintPrefs = () => {
+      $$('[data-l]', pref).forEach(b => b.classList.toggle('on', b.dataset.l === I18n.lang));
+      $$('[data-th]', pref).forEach(b => b.classList.toggle('on', b.dataset.th === Theme.cur));
+      $$('[data-snd]', pref).forEach(b => b.classList.toggle('on', (b.dataset.snd === '1') === Sound.on));
+    };
+    pref.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.l && b.dataset.l !== I18n.lang) return this.app.setLang(b.dataset.l);
+      if (b.dataset.th && b.dataset.th !== Theme.cur) Theme.toggle({ currentTarget: b });
+      if (b.dataset.snd) { Sound.set(b.dataset.snd === '1'); this.app.brand.paintSound(); Sound.play('toggle'); }
+      setTimeout(paintPrefs, 50);
     });
+    paintPrefs();
     return el;
   }
 
@@ -137,7 +136,7 @@ class SettingsView extends View {
     const n = obj.data?.agents?.length ?? 0;
     const ok = await Dialog.confirm({ title: 'استرجاع النسخة؟', text: `ستُستبدل كل بياناتك الحالية بنسخة فيها ${n} وكيل، محفوظة بتاريخ ${Fmt.when(Date.parse(obj.exportedAt) || Date.now())}.`, ok: 'استرجاع', danger: true });
     if (!ok) return;
-    if (this.store.importData(obj)) { Toast.show('تم استرجاع البيانات'); this.app.go('#/home'); }
+    if (this.store.importData(obj)) { Toast.show('تم استرجاع البيانات', 'add'); this.app.go('#/home'); }
     else Toast.show('بنية الملف غير مكتملة', 'error');
   }
 
@@ -180,7 +179,7 @@ class CommitteeEditor {
       <div class="field"><span>عدد الأعضاء</span>
         <div class="stepper"><button type="button" data-st="-1" aria-label="إنقاص" ${this.members.length <= 0 ? 'disabled' : ''}>−</button><output>${this.members.length}</output><button type="button" data-st="1" aria-label="زيادة" ${this.members.length >= max ? 'disabled' : ''}>+</button></div></div>
       ${this.members.map((m, i) => `<label class="field"><span>العضو ${i + 1}</span><span class="select"><select data-k="m" data-i="${i}">${this.opts(m, used)}</select></span></label>`).join('')}
-      <p class="muted com-hint">${this.s.staff.length ? '' : 'لا يوجد موظفون. أضفهم من تبويب «الموظفون».'}</p>
+      <p class="muted com-hint">${this.s.staff.length ? '' : 'لا يوجد موظفون. أضفهم من لوحة التحكم.'}</p>
       <button type="button" class="btn primary wide" data-a="ok">${this.ok}</button>`;
     this.el.onchange = e => {
       const t = e.target; if (t.dataset.k === 'head') this.head = +t.value || '';
@@ -200,33 +199,23 @@ class CommitteeEditor {
   }
 }
 
-/* ===== الموظفون ===== */
+/* ===== الموظفون (عرض فقط؛ التعديل من لوحة التحكم) ===== */
 class StaffView extends View {
   render() {
     const s = this.store, el = h('section', { class: 'staff' });
-    el.append(this.header('الموظفون'));
-    const inp = h('input', { type: 'text', placeholder: 'اسم موظف جديد', 'aria-label': 'اسم موظف جديد' });
-    const add = h('button', { class: 'btn primary', type: 'button' }, h('span', { html: Icons.get('plus') }), 'إضافة');
+    el.append(this.header('الموظفون', { actions: `<a class="icon-btn" href="#/admin/staff" aria-label="إدارة الموظفين من لوحة التحكم">${Icons.get('lock')}</a>` }));
     const list = h('div', { class: 'srows' });
     const paint = () => {
       list.innerHTML = '';
-      if (!s.staff.length) list.append(h('p', { class: 'muted empty' }, 'لا يوجد موظفون. أضف أول موظف.'));
-      s.staff.forEach(x => {
-        const r = h('div', { class: 'srow' }, h('span', { class: 'sav', 'aria-hidden': 'true' }, x.name.trim().charAt(0)), h('strong', {}, x.name),
-          h('button', { class: 'icon-btn', 'aria-label': 'تعديل', html: Icons.get('pencil'), onclick: async () => {
-            const v = await Dialog.prompt({ title: 'تعديل اسم الموظف', value: x.name });
-            if (v) { s.updateStaff(x.id, v); paint(); Toast.show('تم التعديل'); }
-          } }),
-          h('button', { class: 'icon-btn', 'aria-label': 'حذف', html: Icons.get('trash'), onclick: async () => {
-            if (await Dialog.confirm({ title: 'حذف الموظف؟', text: `سيُحذف "${x.name}" من الخيارات. الاستمارات السابقة تحتفظ باسمه.`, ok: 'حذف', danger: true })) { s.removeStaff(x.id); paint(); Toast.show('تم الحذف'); }
-          } }));
-        list.append(r);
-      });
+      if (!s.staff.length) list.append(h('p', { class: 'muted empty' }, 'لا يوجد موظفون.'));
+      s.staff.forEach(x => list.append(h('div', { class: 'srow' }, h('span', { class: 'sav', 'aria-hidden': 'true' }, x.name.trim().charAt(0)),
+        h('div', { class: 'amain' }, h('strong', {}, x.name), x.phone ? h('small', { dir: 'ltr' }, x.phone) : null),
+        x.phone ? h('a', { class: 'icon-btn call', href: 'tel:' + Phone.tel(x.phone), 'aria-label': 'اتصال', html: Icons.get('phone') }) : null)));
     };
-    const doAdd = () => { const v = inp.value.trim(); if (!v) return; s.addStaff(v); inp.value = ''; paint(); };
-    add.addEventListener('click', doAdd); inp.addEventListener('keydown', e => { if (e.key === 'Enter') doAdd(); });
-    el.append(h('div', { class: 'sadd' }, inp, add), h('p', { class: 'muted' }, `${s.staff.length} موظف، يظهرون كخيارات لرئيس اللجنة وأعضائها.`), list);
-    paint();
+    el.append(h('p', { class: 'muted' }, `${s.staff.length} موظف، يظهرون كخيارات لرئيس اللجنة وأعضائها.`), list,
+      h('p', { class: 'ro-note', html: `${Icons.get('lock')}<span>إضافة الموظفين وتعديلهم وحذفهم من لوحة التحكم فقط.</span>` }));
+    paint(); Fx.stagger(list, ':scope > *', 16);
+    this.listen(s, 'change', paint);
     return el;
   }
 }

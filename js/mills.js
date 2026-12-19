@@ -34,6 +34,13 @@ class MillSpec {
   static blank(name) {
     return { mill: name, a: MillSpec.items().map(() => ({ v: null, note: '' })), qty: { planned: '', received: '', produced: '', supplied: '', silo: '' }, other: '' };
   }
+  /* تقييم المطحنة من 100: نسبة البنود السليمة من البنود المُجاب عنها */
+  static score(f) {
+    if (!f || !f.a) return null;
+    const ans = f.a.filter(c => c.v !== null && c.v !== undefined);
+    if (!ans.length) return null;
+    return Math.round(ans.filter(c => c.v === 0).length / ans.length * 100);
+  }
   /* الإجابات السلبية: تظهر كمخالفات في الجدول الملخص */
   static negatives(f) {
     if (!f) return [];
@@ -43,7 +50,7 @@ class MillSpec {
 }
 
 class MillForm {
-  static open(app, name, { form = null, edit = false, onSubmit }) {
+  static open(app, name, { form = null, edit = false, readonly = false, onSubmit }) {
     const f = form ? JSON.parse(JSON.stringify(form)) : MillSpec.blank(name);
     const items = MillSpec.items();
     let n = 0;
@@ -90,7 +97,34 @@ class MillForm {
         onSubmit && onSubmit(JSON.parse(JSON.stringify(f))); m.close();
       }
     });
+    if (readonly) FormRO.lock(root, 'عرض استمارة المطحنة');
     const m = Modal.open(root, { variant: 'sheet tall' });
+  }
+}
+
+/* ===== نتيجة تقييم المطحنة ===== */
+class MillResult {
+  static open(app, name) {
+    const s = app.store, v = s.millVisit(name), mill = s.millByName(name);
+    if (!v) return;
+    const sc = MillSpec.score(v.form) ?? 0, neg = MillSpec.negatives(v.form), t = Tier.of(sc);
+    const node = h('div', { class: 'trip' });
+    node.innerHTML = `<h2>تقييم المطحنة</h2><p class="muted"></p>
+      <div class="gslot"></div>
+      <p class="verdict">${neg.length ? `سُجلت ${neg.length} ملاحظة سلبية` : 'جميع البنود سليمة'}</p>
+      <dl class="tstats">
+        <div><dt>النوع</dt><dd>${mill ? Kind.MILL[mill.type] : ''}</dd></div>
+        <div><dt>التقييم</dt><dd>${t.label}</dd></div>
+        <div><dt>بنود سليمة</dt><dd>${v.form.a.filter(c => c.v === 0).length}</dd></div>
+        <div><dt>ملاحظات</dt><dd>${neg.length}</dd></div>
+      </dl>
+      ${neg.length ? `<div class="neg-list">${neg.map(x => `<div class="vio-row"><span>${esc(x.type)}</span></div>`).join('')}</div>` : ''}
+      <div class="dlg-actions"><button class="btn primary wide" data-a="done">تم</button></div>`;
+    $('.muted', node).textContent = name;
+    const g = new Gauge(0); $('.gslot', node).append(g.el);
+    const m = Modal.open(node, { variant: 'sheet' });
+    $('[data-a=done]', node).addEventListener('click', () => m.close());
+    setTimeout(() => { g.animateTo(sc, 1700); setTimeout(() => Sound.play(sc >= 71 ? 'success' : 'ok'), 1500); }, 380);
   }
 }
 
@@ -138,11 +172,11 @@ class MillPrint {
 class MillsView extends View {
   render() {
     const s = this.store, el = h('section', { class: 'visits-run' });
-    el.append(this.header('زيارة المطاحن', { back: '#/visits', actions: `<button class="icon-btn" data-act="print" aria-label="طباعة تقرير المطاحن">${Icons.get('printer')}</button>` }));
+    el.append(this.header('زيارة وتقييم المطاحن', { back: '#/visits', actions: `<button class="icon-btn" data-act="print" aria-label="طباعة تقرير المطاحن">${Icons.get('printer')}</button>` }));
     this.print = async () => {
       const rows = s.millRows();
       if (!rows.length) return Toast.show('لا توجد زيارات لطباعتها بعد', 'error');
-      const o = await Printer.ask({ forms: true, onDelete: () => { s.clearMills(); this.app.go(location.hash); } });
+      const o = await Printer.ask({ forms: true, onDelete: Lock.open ? () => { s.clearMills(); this.app.go(location.hash); } : null });
       if (o) Printer.dispatch(o, { kind: 'mill', title: 'تقرير زيارة المطاحن', subtitle: 'فرع رقابة ميسان', rows, blank: MillSpec.blank('') });
     };
     $('[data-act=print]', el).addEventListener('click', this.print);
@@ -156,21 +190,25 @@ class MillsView extends View {
     el.insertAdjacentHTML('beforeend', `<button class="com-sum" type="button"><span class="ic-w">${Icons.get('badge')}</span><span><strong>رئيس اللجنة: ${esc(com.head.name)}</strong><small>${com.members.length ? 'الأعضاء: ' + esc(com.members.map(m => m.name).join('، ')) : 'بدون أعضاء'}</small></span><span class="ic-w">${Icons.get('pencil')}</span></button>
       <div class="progress"><div class="bar"><i></i></div><span class="ptxt"></span></div><div class="list"></div>`);
     $('.com-sum', el).addEventListener('click', () => {
+      if (!Lock.need()) return;
       const ed = new CommitteeEditor(s, com, { ok: 'حفظ اللجنة', onSave: (hd, ms) => { s.setCommittee('mills', hd, ms); m.close(); this.app.go(location.hash); } });
       const m = Modal.open(h('div', { class: 'dlg' }, h('h2', {}, 'تعديل اللجنة'), ed.el), { variant: 'sheet' });
     });
     this.el = el; this.list = $('.list', el);
-    FormSpec.MILLS.forEach(n => this.list.append(this.row(n)));
+    s.millNames.forEach(n => this.list.append(this.row(n)));
+    if (!s.mills.length) this.list.innerHTML = `<div class="empty"><p>لا توجد مطاحن.</p><p class="muted">أضف المطاحن من لوحة التحكم.</p></div>`;
+    Fx.stagger(this.list, ':scope > *', 14);
     this.sync();
     return el;
   }
   sync() {
-    const total = FormSpec.MILLS.length, done = FormSpec.MILLS.filter(n => this.store.millVisit(n)).length;
-    $('.bar i', this.el).style.width = `${done / total * 100}%`; $('.ptxt', this.el).textContent = `${done} من ${total}`;
+    const names = this.store.millNames, total = names.length, done = names.filter(n => this.store.millVisit(n)).length;
+    $('.bar i', this.el).style.width = total ? `${done / total * 100}%` : '0%'; $('.ptxt', this.el).textContent = `${done} من ${total}`;
   }
   row(name) {
     const r = h('article', { class: 'vrow' });
-    r.innerHTML = `<span class="bal"></span><div class="vmain"><h3></h3></div><div class="vact"></div>`;
+    const ml = this.store.millByName(name);
+    r.innerHTML = `<span class="bal"></span><div class="vmain"><h3></h3><div class="kchips sm"><span class="kchip m-${ml ? ml.type : 'private'}"><b>${ml ? Kind.MILL[ml.type] : ''}</b></span><span class="vtag"></span></div></div><div class="vact"></div>`;
     $('h3', r).textContent = name; this.paint(r, name); return r;
   }
   paint(r, name) {
@@ -178,17 +216,25 @@ class MillsView extends View {
     r.classList.toggle('done', !!v);
     if (v) {
       const bad = MillSpec.negatives(v.form).length;
-      bal.innerHTML = Balloon.html(100, { size: 38, visit: true });
-      act.innerHTML = `<span class="done-tag ${bad ? 'bad' : ''}">${bad ? `تمت - ${bad} ملاحظة` : 'تمت الزيارة'}</span><button class="icon-btn frm" aria-label="الاستمارة">${Icons.get('sheet')}</button><button class="icon-btn undo" aria-label="تراجع عن الزيارة">${Icons.get('undo')}</button>`;
-      $('.frm', act).addEventListener('click', () => MillForm.open(this.app, name, { form: v.form, edit: true, onSubmit: f => { s.saveMillVisit(name, f); this.paint(r, name); } }));
+      bal.innerHTML = Balloon.html(MillSpec.score(v.form) ?? 0, { size: 38 });
+      $('.vtag', r).innerHTML = `<span class="done-tag ${bad ? 'bad' : ''}">${bad ? `تمت - ${bad} ملاحظة` : 'تمت الزيارة'}</span>`;
+      act.innerHTML = `<button class="icon-btn rate" aria-label="تقييم المطحنة">${Icons.get('chart')}</button><button class="icon-btn frm" aria-label="الاستمارة">${Icons.get('sheet')}</button><button class="icon-btn undo" aria-label="تراجع عن الزيارة">${Icons.get('undo')}</button>`;
+      $('.frm', act).addEventListener('click', () => Lock.open
+        ? MillForm.open(this.app, name, { form: v.form, edit: true, onSubmit: f => { s.saveMillVisit(name, f); this.paint(r, name); Toast.show('تم حفظ التعديلات'); } })
+        : MillForm.open(this.app, name, { form: v.form, readonly: true }));
+      $('.rate', act).addEventListener('click', () => MillResult.open(this.app, name));
       $('.undo', act).addEventListener('click', async () => {
-        if (await Dialog.confirm({ title: 'التراجع عن الزيارة؟', text: 'سيعود المطحنة إلى قائمة غير المزارة.', ok: 'تراجع', danger: true })) { s.undoMillVisit(name); this.paint(r, name); this.sync(); }
+        if (!Lock.need()) return;
+        if (await Dialog.confirm({ title: 'التراجع عن الزيارة؟', text: 'ستعود المطحنة إلى قائمة غير المزارة.', ok: 'تراجع', danger: true })) { s.undoMillVisit(name); Sound.play('del'); this.paint(r, name); this.sync(); }
       });
     } else {
-      bal.innerHTML = '<span class="mring"></span>';
+      const ml = s.millByName(name);
+      $('.vtag', r).innerHTML = '';
+      bal.innerHTML = ml && ml.rating != null ? Balloon.html(ml.rating, { size: 34 }) : '<span class="mring"></span>';
       act.innerHTML = `<button class="btn visit">تمت الزيارة</button>`;
       $('.visit', act).addEventListener('click', () => MillForm.open(this.app, name, { onSubmit: f => {
-        s.saveMillVisit(name, f); this.paint(r, name); this.sync(); setTimeout(() => Burst.fire($('.balloon', r)), 120);
+        s.saveMillVisit(name, f); this.paint(r, name); this.sync(); Fx.pop(r); setTimeout(() => Burst.fire($('.balloon', r)), 120);
+        setTimeout(() => MillResult.open(this.app, name), 650);
       } }));
     }
   }
@@ -199,11 +245,11 @@ class AboutView extends View {
   render() {
     const el = h('section', { class: 'about' });
     el.append(this.header('حول', { back: '#/home' }));
-    const msg = encodeURIComponent('السلام عليكم، أريد التبليغ عن خطأ في تطبيق قاعدة بيانات الوكلاء - ميسان:\n');
+    const msg = encodeURIComponent('السلام عليكم، أريد التبليغ عن خطأ في تطبيق قاعدة بيانات الوكلاء والمطاحن - ميسان:\n');
     el.insertAdjacentHTML('beforeend', `
-      <section class="set-card about-head"><img src="icons/icon-192.png" alt="" width="72" height="72"><h2>قاعدة بيانات الوكلاء</h2><p class="muted">محافظة ميسان</p></section>
+      <section class="set-card about-head"><img src="icons/icon-192.png" alt="" width="72" height="72"><h2>قاعدة بيانات الوكلاء والمطاحن</h2><p class="muted">دائرة الرقابة التجارية والمالية — فرع ميسان</p></section>
       <section class="set-card"><h2>حول التطبيق</h2>
-        <p class="muted">تطبيق يساعد فرق الرقابة على إدارة بيانات وكلاء المواد الغذائية والطحين في مراكز التموين، وتسجيل الزيارات الميدانية بالاستمارات الوزارية للوكلاء والمطاحن، ومتابعة المخالفات وسجل الرحلات، مع الطباعة والتصدير إلى PDF وإكسل، ونسخ احتياطي للبيانات.</p></section>
+        <p class="muted">تطبيق يساعد فرق الرقابة على إدارة بيانات وكلاء المواد الغذائية والطحين والمطاحن الحكومية والأهلية، وتسجيل الزيارات الميدانية بالاستمارات الوزارية للوكلاء والمطاحن، ومتابعة المخالفات وسجل الرحلات، مع الطباعة والتصدير إلى PDF وإكسل، ونسخ احتياطي للبيانات.</p></section>
       <section class="set-card"><h2>وزارة التجارة</h2>
         <p class="muted">وزارة التجارة، دائرة الرقابة التجارية والمالية، شعبة رقابة الوكلاء، قسم رقابة الفروع، فرع رقابة ميسان.</p></section>
       <section class="set-card"><h2>التبليغ عن خطأ</h2>

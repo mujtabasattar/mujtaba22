@@ -1,8 +1,11 @@
 'use strict';
 /* ---------- مكونات الواجهة ---------- */
 class Toast {
+  static ICON = { ok: 'check', add: 'plus', del: 'trash', error: 'alert', lock: 'lock', info: 'star' };
+  static SND = { ok: 'ok', add: 'add', del: 'del', error: 'error' };
   static show(msg, kind = 'ok') {
-    const t = h('div', { class: `toast ${kind}`, role: 'status' }, msg);
+    if (Toast.SND[kind] && typeof Sound !== 'undefined') Sound.play(Toast.SND[kind]);
+    const t = h('div', { class: `toast ${kind}`, role: 'status' }, h('span', { class: 'tic', html: Icons.get(Toast.ICON[kind] || 'check') }), h('span', {}, msg));
     $('#toasts').append(t);
     requestAnimationFrame(() => t.classList.add('in'));
     setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 350); }, 2600);
@@ -22,6 +25,7 @@ class Modal {
     m.close = (viaPop) => Modal.close(m, viaPop);
     ov.addEventListener('pointerdown', e => { if (e.target === ov) m.close(); });
     document.body.append(ov);
+    typeof Sound !== 'undefined' && Sound.play('pop');
     if (!Modal.stack.length && !Modal.pushed) { history.pushState({ modal: 1 }, ''); Modal.pushed = true; }
     Modal.stack.push(m);
     requestAnimationFrame(() => ov.classList.add('show'));

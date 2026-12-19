@@ -46,10 +46,16 @@ class Icons {
 }
 
 class Fmt {
-  static dt = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' });
-  static date = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', { weekday: 'long', day: 'numeric', month: 'long' });
-  static when(ts) { return Fmt.dt.format(new Date(ts)); }
-  static today() { return Fmt.date.format(new Date()); }
+  static _f = {};
+  /* منسّق تاريخ بحسب لغة الواجهة (الطباعة تبقى بالعربية دائماً) */
+  static fmt(k, o, ar = false) {
+    const loc = ar || typeof I18n === 'undefined' ? 'ar-IQ-u-nu-latn' : I18n.LANGS[I18n.lang].loc, key = k + '|' + loc;
+    if (!Fmt._f[key]) { try { Fmt._f[key] = new Intl.DateTimeFormat(loc, o); } catch (e) { Fmt._f[key] = new Intl.DateTimeFormat('ar-IQ-u-nu-latn', o); } }
+    return Fmt._f[key];
+  }
+  static when(ts) { return Fmt.fmt('dt', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ts)); }
+  static whenAr(ts) { return Fmt.fmt('dt', { dateStyle: 'medium', timeStyle: 'short' }, true).format(new Date(ts)); }
+  static today() { return Fmt.fmt('day', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date()); }
   static duration(ms) {
     const m = Math.max(1, Math.round(ms / 60000));
     if (m < 60) return `${m} دقيقة`;
@@ -68,6 +74,7 @@ class Fmt {
 /* أنواع الوكالات */
 class Kind {
   static LABEL = { food: 'غذائية', flour: 'طحين' };
+  static MILL = { gov: 'حكومية', private: 'أهلية' };
   static chips(a) {
     return (a.agencies || []).map(x => `<span class="kchip k-${x.kind}"><b>${Kind.LABEL[x.kind] || ''}</b><span dir="ltr">${esc(x.no)}</span></span>`).join('');
   }

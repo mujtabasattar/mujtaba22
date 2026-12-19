@@ -18,6 +18,42 @@ class Store extends EventTarget {
     if (!Array.isArray(this.db.staff)) this.db.staff = Store.STAFF.map((name, i) => ({ id: i + 1, name }));
     if (!this.db.committees) this.db.committees = {};
     if (!this.db.millVisits) this.db.millVisits = {};
+    if (!Array.isArray(this.db.mills)) this.db.mills = FormSpec.MILLS0.map((name, i) => ({ id: i + 1, name, type: /الحكومي/.test(name) ? 'gov' : 'private', rating: null, ratedAt: null }));
+  }
+
+  /* ===== المطاحن (تُدار من لوحة التحكم فقط) ===== */
+  get mills() { return this.db.mills; }
+  get millNames() { return this.db.mills.map(m => m.name); }
+  mill(id) { return this.db.mills.find(m => m.id === id); }
+  millByName(n) { return this.db.mills.find(m => m.name === n); }
+  millCounts() {
+    const gov = this.db.mills.filter(m => m.type === 'gov').length;
+    return { gov, private: this.db.mills.length - gov, total: this.db.mills.length };
+  }
+  addMill(name, type = 'private') {
+    name = String(name || '').trim();
+    if (!name || this.millByName(name)) return null;
+    const id = this.db.mills.reduce((m, x) => Math.max(m, x.id), 0) + 1;
+    const m = { id, name, type: type === 'gov' ? 'gov' : 'private', rating: null, ratedAt: null };
+    this.db.mills.push(m); this.emit(); return m;
+  }
+  /* يرجع false إذا كان الاسم الجديد مستخدماً */
+  updateMill(id, patch) {
+    const m = this.mill(id); if (!m) return false;
+    if (patch.name !== undefined) {
+      const n = String(patch.name).trim();
+      if (!n || (n !== m.name && this.millByName(n))) return false;
+      if (n !== m.name && this.db.millVisits[m.name]) { this.db.millVisits[n] = this.db.millVisits[m.name]; this.db.millVisits[n].form && (this.db.millVisits[n].form.mill = n); delete this.db.millVisits[m.name]; }
+      m.name = n;
+    }
+    if (patch.type) m.type = patch.type === 'gov' ? 'gov' : 'private';
+    if (patch.rating !== undefined) { m.rating = patch.rating === null || patch.rating === '' ? null : Tier.clamp(patch.rating); }
+    this.emit(); return true;
+  }
+  removeMill(id) {
+    const m = this.mill(id); if (!m) return;
+    delete this.db.millVisits[m.name];
+    this.db.mills = this.db.mills.filter(x => x.id !== id); this.emit();
   }
 
   /* زيارات المطاحن */
@@ -25,12 +61,14 @@ class Store extends EventTarget {
   saveMillVisit(name, form) {
     const old = this.db.millVisits[name];
     this.db.millVisits[name] = { at: old ? old.at : Date.now(), form, committee: old ? old.committee : this.committeeSnap('mills') };
+    const m = this.millByName(name), sc = MillSpec.score(form);
+    if (m && sc !== null) { m.rating = sc; m.ratedAt = Date.now(); }
     this.emit();
   }
   undoMillVisit(name) { delete this.db.millVisits[name]; this.emit(); }
   clearMills() { this.db.millVisits = {}; delete this.db.committees.mills; this.emit(); }
   millRows() {
-    return FormSpec.MILLS.filter(n => this.db.millVisits[n]).map(n => {
+    return this.millNames.filter(n => this.db.millVisits[n]).map(n => {
       const v = this.db.millVisits[n];
       return { name: n, notes: '', at: v.at, form: v.form, committee: v.committee || null, viols: MillSpec.negatives(v.form).map(x => ({ type: x.type, at: v.at })) };
     });
@@ -157,7 +195,7 @@ class Store extends EventTarget {
   }
 
   save() {
-    try { localStorage.setItem(Store.KEY, JSON.stringify(this.db)); localStorage.setItem('maysan.savedAt', String(Date.now())); window.Sync && Sync.touch(); }
+    try { localStorage.setItem(Store.KEY, JSON.stringify(this.db)); localStorage.setItem('maysan.savedAt', String(Date.now())); typeof Sync !== 'undefined' && Sync.touch(); }
     catch (e) { Toast.show('تعذر حفظ البيانات، مساحة التخزين ممتلئة', 'error'); }
   }
 
