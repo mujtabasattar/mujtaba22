@@ -10,7 +10,8 @@
   --body:"Readex Pro","Segoe UI",Tahoma,system-ui,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{color-scheme:dark}
+html{color-scheme:dark;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,a,[role=button],.agent,.agent-head,.chip,.tile{touch-action:manipulation}
 body{margin:0;min-height:100dvh;font:400 15px/1.6 var(--body);color:var(--text);
   background:
    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='84' height='146' viewBox='0 0 84 146' fill='none' stroke='%235eead4' stroke-opacity='.07'%3E%3Cpath d='M42 2 80 24v44L42 90 4 68V24zM0 97l42-24 42 24M42 90v44'/%3E%3C/svg%3E"),
@@ -60,7 +61,7 @@ button{cursor:pointer}
 .btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
 .field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
 .field>span:first-child{font-size:13px;color:var(--muted)}
-input,select,textarea{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.06);transition:border-color .2s,box-shadow .2s,background .2s}
+input,select,textarea{font-size:16px;width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.06);transition:border-color .2s,box-shadow .2s,background .2s}
 textarea{resize:vertical;min-height:90px}
 select{appearance:none;-webkit-appearance:none;padding-inline-end:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239db2e8' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:left 14px center}
 select option{background:#0d2f36;color:#fff}
@@ -135,7 +136,7 @@ input::placeholder,textarea::placeholder{color:rgba(157,178,232,.6)}
 .agent.open .chev{transform:rotate(180deg)}
 .agent-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .36s cubic-bezier(.3,.8,.3,1)}
 .agent.open .agent-body{grid-template-rows:1fr}
-.agent-body .inner{overflow:hidden;min-height:0;padding:0 14px;cursor:pointer}
+.agent-body .inner{overflow:hidden;min-height:0;padding:0 14px}
 .agent.open .agent-body .inner{padding-bottom:12px}
 .addr{padding:4px 0 8px;color:#d6f3ee}
 .phone-item{margin-bottom:6px}
@@ -522,3 +523,14 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 .backup-warn{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:12px 14px;border-radius:16px;border:1px solid rgba(242,184,75,.45);background:rgba(242,184,75,.1);font-size:14px}
 .backup-warn .btn{padding:8px 14px;font-size:13px}
 .pin-form .err{color:#ff8a8a;margin:6px 0}
+
+/* منع تكبير الصفحة تلقائيًا عند التركيز على الحقول (iOS) */
+input,select,textarea,.vform input:not([type=checkbox]),.vform textarea{font-size:16px}
+.agent-more{width:100%;margin-top:10px}
+
+/* بطاقة الوكيل ثابتة: بدون توسّع عند الضغط */
+.agent-head{cursor:default}
+.agent-body{display:block;transition:none}
+.agent-body .inner{overflow:visible;padding:0 14px 12px}
+.agent .phone-btn{cursor:default}
+.call-pill{opacity:1;transform:none;pointer-events:auto}

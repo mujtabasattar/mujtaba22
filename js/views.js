@@ -512,42 +512,27 @@ class AgentsView extends View {
   fillPhone(r, a) {
     const ps = Phone.list(a.phone), box = $('.phone-box', r);
     box.innerHTML = ps.length
-      ? ps.map(n => `<div class="phone-item"><button type="button" class="phone-btn" dir="ltr">${esc(n)}</button><a class="call-pill" href="tel:${Phone.tel(n)}">${Icons.get('phone')} اتصال</a></div>`).join('')
+      ? ps.map(n => `<div class="phone-item"><span class="phone-btn" dir="ltr">${esc(n)}</span><a class="call-pill" href="tel:${Phone.tel(n)}">${Icons.get('phone')} اتصال</a></div>`).join('')
       : `<span class="muted">لا يوجد رقم هاتف</span>`;
   }
 
   row(a) {
     const el = h('article', { class: 'agent', 'data-id': a.id });
     el.innerHTML = `
-      <div class="agent-head" role="button" tabindex="0" aria-expanded="false">
+      <div class="agent-head">
         ${Balloon.html(a.rating, { size: 34 })}
         <h3></h3>
-        <span class="chev">${Icons.get('chev')}</span>
       </div>
       <div class="agent-body"><div class="inner">
         <p class="addr"></p><div class="kchips"></div><div class="phone-box"></div>
-        <p class="hint muted">اضغط مرة أخرى على البطاقة لعرض كل التفاصيل</p>
+        <button type="button" class="btn sm agent-more">عرض كل التفاصيل</button>
       </div></div>`;
     $('h3', el).textContent = a.name;
     $('.addr', el).textContent = a.address || 'لا يوجد عنوان';
     $('.kchips', el).innerHTML = Kind.chips(a);
     this.fillPhone(el, a);
-    const head = $('.agent-head', el);
-    const toggle = on => { el.classList.toggle('open', on); head.setAttribute('aria-expanded', on); };
-    const act = () => {
-      if (!el.classList.contains('open')) {
-        if (this.open && this.open !== el) { this.open.classList.remove('open'); $('.agent-head', this.open).setAttribute('aria-expanded', false); }
-        toggle(true); this.open = el;
-      } else AgentModal.open(this.app, a.id);
-    };
-    head.addEventListener('click', e => { if (!e.target.closest('.pencil')) act(); });
-    head.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === head) { e.preventDefault(); act(); } });
-    $('.chev', el).addEventListener('click', e => { if (el.classList.contains('open')) { e.stopPropagation(); toggle(false); } });
-    $('.agent-body', el).addEventListener('click', e => {
-      const pb = e.target.closest('.phone-btn');
-      if (pb) { pb.closest('.phone-item').classList.toggle('call-open'); return; }
-      if (!e.target.closest('a')) AgentModal.open(this.app, a.id);
-    });
+    /* لا توسّع ولا فتح بالضغط العشوائي: النافذة تُفتح بالزر فقط */
+    $('.agent-more', el).addEventListener('click', () => AgentModal.open(this.app, a.id));
     return el;
   }
 }
@@ -634,7 +619,6 @@ class VisitsRunView extends View {
     }
     el.insertAdjacentHTML('beforeend', `<button class="com-sum" type="button"><span class="ic-w">${Icons.get('badge')}</span><span><strong>رئيس اللجنة: ${esc(com.head.name)}</strong><small>${com.members.length ? 'الأعضاء: ' + esc(com.members.map(m => m.name).join('، ')) : 'بدون أعضاء'}</small></span><span class="ic-w">${Icons.get('pencil')}</span></button>`);
     $('.com-sum', el).addEventListener('click', () => {
-      if (!Lock.need()) return;
       const ed = new CommitteeEditor(s, com, { ok: 'حفظ اللجنة', onSave: (hd, ms) => { s.setCommittee(center, hd, ms); m.close(); this.app.go(location.hash); } });
       const m = Modal.open(h('div', { class: 'dlg' }, h('h2', {}, 'تعديل اللجنة'), ed.el), { variant: 'sheet' });
     });

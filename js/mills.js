@@ -190,7 +190,6 @@ class MillsView extends View {
     el.insertAdjacentHTML('beforeend', `<button class="com-sum" type="button"><span class="ic-w">${Icons.get('badge')}</span><span><strong>رئيس اللجنة: ${esc(com.head.name)}</strong><small>${com.members.length ? 'الأعضاء: ' + esc(com.members.map(m => m.name).join('، ')) : 'بدون أعضاء'}</small></span><span class="ic-w">${Icons.get('pencil')}</span></button>
       <div class="progress"><div class="bar"><i></i></div><span class="ptxt"></span></div><div class="list"></div>`);
     $('.com-sum', el).addEventListener('click', () => {
-      if (!Lock.need()) return;
       const ed = new CommitteeEditor(s, com, { ok: 'حفظ اللجنة', onSave: (hd, ms) => { s.setCommittee('mills', hd, ms); m.close(); this.app.go(location.hash); } });
       const m = Modal.open(h('div', { class: 'dlg' }, h('h2', {}, 'تعديل اللجنة'), ed.el), { variant: 'sheet' });
     });

@@ -68,10 +68,10 @@ body::after{bottom:-35vmax;inset-inline-start:-30vmax;background:radial-gradient
 @keyframes rise{from{opacity:0;transform:translateY(16px) scale(.98);filter:blur(3px)}to{opacity:1;transform:none;filter:none}}
 .view>.leave{animation:leave2 .15s ease-in both}
 @keyframes leave2{to{opacity:0;transform:translateY(-6px) scale(.99);filter:blur(2px)}}
-.rpl{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.35),rgba(255,255,255,0) 60%);transform:scale(0);animation:rpl .62s cubic-bezier(.2,.7,.3,1) forwards;z-index:0}
+.rpl{position:absolute!important;border-radius:50%;pointer-events:none;background:radial-gradient(circle,rgba(255,255,255,.35),rgba(255,255,255,0) 60%);transform:scale(0);animation:rpl .62s cubic-bezier(.2,.7,.3,1) forwards;z-index:0}
 @keyframes rpl{to{transform:scale(1);opacity:0}}
 .btn,.tile,.chip,.seg-b,.icon-btn,.srow,.mrow{position:relative;overflow:hidden}
-.btn>*,.tile>*,.chip>*,.seg-b>*{position:relative;z-index:1}
+.btn>*:not(.rpl),.tile>*:not(.rpl),.chip>*:not(.rpl),.seg-b>*:not(.rpl){position:relative;z-index:1}
 .fx-new{box-shadow:0 0 0 2px var(--gold),0 0 26px rgba(242,184,75,.55)!important;transition:box-shadow 1.2s}
 .tile{transition:transform .25s cubic-bezier(.3,1.5,.5,1),background .2s,box-shadow .25s}
 @media(hover:hover){.tile:hover{transform:translateY(-3px)}.tile:hover .tile-ic{transform:scale(1.1) rotate(-6deg)}}
