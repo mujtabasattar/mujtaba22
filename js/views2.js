@@ -97,14 +97,8 @@ class SettingsView extends View {
           <button class="btn primary" data-a="export">${Icons.get('download')} حفظ نسخة احتياطية</button>
           <a class="btn" href="#/admin/system">${Icons.get('lock')} استرجاع من نسخة</a>
         </div>
-      </section>
-      <section class="set-card">
-        <h2>تصدير إلى إكسل</h2>
-        <p class="muted">ملف واحد بثلاث أوراق: الوكلاء، المخالفات، الرحلات.</p>
-        <div class="set-actions"><button class="btn primary" data-a="xlsx">${Icons.get('sheet')} تصدير ملف إكسل</button></div>
       </section>`);
     $('[data-a=export]', el).addEventListener('click', () => this.backup());
-    $('[data-a=xlsx]', el).addEventListener('click', () => this.excel());
     const pref = $('.prefs', el);
     const paintPrefs = () => {
       $$('[data-l]', pref).forEach(b => b.classList.toggle('on', b.dataset.l === I18n.lang));
@@ -140,23 +134,6 @@ class SettingsView extends View {
     else Toast.show('بنية الملف غير مكتملة', 'error');
   }
 
-  excel() {
-    const s = this.store;
-    const agents = [['اسم الوكيل', 'وكالة الغذائية', 'وكالة الطحين', 'المركز', 'رقم المركز', 'العنوان', 'الهاتف', 'التقييم', 'ملاحظات', 'الموقع']];
-    const ag = (a, k) => (a.agencies || []).filter(x => x.kind === k).map(x => x.no).join(' / ');
-    s.agents.forEach(a => agents.push([a.name, ag(a, 'food'), ag(a, 'flour'), s.centerName(a.center), a.center, a.address, a.phone, a.rating, a.notes || '', a.loc ? `${a.loc.lat}, ${a.loc.lng}` : '']));
-    const viol = [['الوكيل', 'المركز', 'نوع المخالفة', 'التاريخ والوقت', 'الموقع', 'صورة مرفقة']];
-    [...s.violations].sort((a, b) => b.at - a.at).forEach(v => { const a = s.agent(v.agentId); if (a) viol.push([a.name, s.centerName(a.center), v.type, Fmt.when(v.at), v.loc ? `${v.loc.lat}, ${v.loc.lng}` : '', v.photo ? 'نعم' : 'لا']); });
-    const trips = [['المركز', 'التاريخ والوقت', 'عدد الوكلاء', 'المخالفون', 'التقييم', 'المدة']];
-    [...s.db.trips].sort((a, b) => b.at - a.at).forEach(t => trips.push([s.centerName(t.center), Fmt.when(t.at), t.total, t.violated, t.score, Fmt.duration(t.at - t.startedAt)]));
-    const blob = Xlsx.build([
-      { name: 'الوكلاء', rows: agents, widths: [32, 14, 14, 18, 10, 28, 24, 9, 30, 22] },
-      { name: 'المخالفات', rows: viol, widths: [32, 18, 40, 24, 22, 12] },
-      { name: 'الرحلات', rows: trips, widths: [18, 24, 12, 10, 9, 16] }
-    ]);
-    Files.download(`maysan-agents-${Files.stamp()}.xlsx`, blob);
-    Toast.show('تم تصدير ملف إكسل');
-  }
 }
 
 /* ===== اختيار اللجنة: رئيس + عدد أعضاء يحدده المستخدم ===== */
@@ -209,8 +186,7 @@ class StaffView extends View {
       list.innerHTML = '';
       if (!s.staff.length) list.append(h('p', { class: 'muted empty' }, 'لا يوجد موظفون.'));
       s.staff.forEach(x => list.append(h('div', { class: 'srow' }, h('span', { class: 'sav', 'aria-hidden': 'true' }, x.name.trim().charAt(0)),
-        h('div', { class: 'amain' }, h('strong', {}, x.name), x.phone ? h('small', { dir: 'ltr' }, x.phone) : null),
-        x.phone ? h('a', { class: 'icon-btn call', href: 'tel:' + Phone.tel(x.phone), 'aria-label': 'اتصال', html: Icons.get('phone') }) : null)));
+        h('div', { class: 'amain' }, h('strong', {}, x.name)))));
     };
     el.append(h('p', { class: 'muted' }, `${s.staff.length} موظف، يظهرون كخيارات لرئيس اللجنة وأعضائها.`), list,
       h('p', { class: 'ro-note', html: `${Icons.get('lock')}<span>إضافة الموظفين وتعديلهم وحذفهم من لوحة التحكم فقط.</span>` }));

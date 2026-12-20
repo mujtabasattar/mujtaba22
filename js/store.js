@@ -15,6 +15,8 @@ class Store extends EventTarget {
   static STAFF = ['عبدالامير محمد شويع', 'شاكر ناصر صالح', 'ستار بلعوط عطوان', 'حسن جمعه عبدالحسين', 'كاظم رسن مهبش', 'ليث فيصل غازي', 'نجلاء محمد عبدالحسن',
     'صباح نوري جبر', 'ثائر جبار مفتن', 'هدى عويد محيسن', 'علي كاظم جاسم', 'حسين يعقوب يوسف', 'حامد ستار حليم', 'قاسم جاسب جعفر', 'فراس عبدالجبار عبعوب'];
   ensure() {
+    /* لا تُحفظ أرقام الهواتف في أي مكان: تُمسح من البيانات المحفوظة والنسخ المستعادة */
+    for (const x of [...(this.db.agents || []), ...(Array.isArray(this.db.staff) ? this.db.staff : [])]) delete x.phone;
     if (!Array.isArray(this.db.staff)) this.db.staff = Store.STAFF.map((name, i) => ({ id: i + 1, name }));
     if (!this.db.committees) this.db.committees = {};
     if (!this.db.millVisits) this.db.millVisits = {};
@@ -109,9 +111,9 @@ class Store extends EventTarget {
   get staff() { return this.db.staff; }
   addStaff(name, phone = '') {
     const id = this.db.staff.reduce((m, x) => Math.max(m, x.id), 0) + 1;
-    const x = { id, name: name.trim(), phone: String(phone || '').trim() }; this.db.staff.push(x); this.emit(); return x;
+    const x = { id, name: name.trim() }; this.db.staff.push(x); this.emit(); return x;
   }
-  updateStaff(id, name, phone) { const x = this.db.staff.find(s => s.id === id); if (x) { x.name = name.trim(); if (phone !== undefined) x.phone = String(phone).trim(); this.emit(); } }
+  updateStaff(id, name) { const x = this.db.staff.find(s => s.id === id); if (x) { x.name = name.trim(); this.emit(); } }
   removeStaff(id) { this.db.staff = this.db.staff.filter(s => s.id !== id); this.emit(); }
 
   /* اللجنة: رئيس وأعضاء لكل مركز، تبقى حتى نهاية الرحلة */
@@ -142,7 +144,6 @@ class Store extends EventTarget {
       const keep = by.get(k);
       for (const g of a.agencies || []) if (!keep.agencies.some(x => x.kind === g.kind && x.no === g.no)) keep.agencies.push(g);
       if (!keep.address && a.address) keep.address = a.address;
-      if (!keep.phone && a.phone) keep.phone = a.phone;
       if (!keep.loc && a.loc) keep.loc = a.loc;
       if (a.notes && a.notes !== keep.notes) keep.notes = [keep.notes, a.notes].filter(Boolean).join(' | ');
       this.db.violations.forEach(v => { if (v.agentId === a.id) v.agentId = keep.id; });
@@ -207,7 +208,7 @@ class Store extends EventTarget {
       const k = o.center + '|' + Fmt.key(o.name);
       let t = byKey.get(k);
       if (!t) {
-        t = { id: next++, center: o.center, name: o.name, address: o.address || '', phone: o.phone || '', agencies: o.agency ? [{ no: o.agency, kind: 'food' }] : [], rating: 50, notes: '', loc: null };
+        t = { id: next++, center: o.center, name: o.name, address: o.address || '', agencies: o.agency ? [{ no: o.agency, kind: 'food' }] : [], rating: 50, notes: '', loc: null };
         db.agents.push(t); byKey.set(k, t);
       }
       if (o.rating !== undefined && o.rating !== 50) t.rating = o.rating;
@@ -237,7 +238,7 @@ class Store extends EventTarget {
   agentsOf(center) { return this.db.agents.filter(a => a.center === String(center)); }
   addAgent(d) {
     const id = this.db.agents.reduce((m, a) => Math.max(m, a.id), 0) + 1;
-    const a = { id, agencies: [], center: '', name: '', address: '', phone: '', notes: '', rating: 50, loc: null, ...d };
+    const a = { id, agencies: [], center: '', name: '', address: '', notes: '', rating: 50, loc: null, ...d };
     this.db.agents.push(a);
     const merged = this.mergeDuplicates();
     this.emit();

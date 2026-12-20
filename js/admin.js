@@ -54,19 +54,19 @@ class AdminView extends View {
   agentsTab(body) {
     const s = this.store;
     body.innerHTML = `<a class="btn primary wide" href="#/add">${Icons.get('plus')} إضافة وكيل</a>
-      <label class="search">${Icons.get('search')}<input type="search" placeholder="ابحث بالاسم أو الهاتف أو رقم الوكالة" aria-label="بحث"></label>
+      <label class="search">${Icons.get('search')}<input type="search" placeholder="ابحث بالاسم أو رقم الوكالة" aria-label="بحث"></label>
       <p class="muted cnt"></p><div class="srows"></div><button type="button" class="btn wide more" hidden>عرض المزيد</button>`;
     const inp = $('input', body), list = $('.srows', body), more = $('.more', body), cnt = $('.cnt', body);
     let lim = 30, first = true;
     const paint = () => {
       const q = inp.value.trim(), k = Fmt.key(q);
-      const all = s.db.agents.filter(a => !q || Fmt.key(a.name).includes(k) || (a.phone || '').includes(q) || (a.agencies || []).some(x => String(x.no).includes(q)));
+      const all = s.db.agents.filter(a => !q || Fmt.key(a.name).includes(k) || (a.agencies || []).some(x => String(x.no).includes(q)));
       cnt.textContent = `${all.length} وكيل`;
       list.innerHTML = '';
       all.slice(0, lim).forEach(a => {
         const nums = (a.agencies || []).map(x => (x.kind === 'flour' ? 'ط ' : 'غ ') + x.no).join(' / ');
         const r = h('div', { class: 'srow' }, h('span', { class: 'sav', 'aria-hidden': 'true' }, a.name.trim().charAt(0)),
-          h('div', { class: 'amain' }, h('strong', {}, a.name), h('small', { 'data-noi18n': '' }, [s.centerName(a.center), nums, a.phone].filter(Boolean).join(' - '))),
+          h('div', { class: 'amain' }, h('strong', {}, a.name), h('small', { 'data-noi18n': '' }, [s.centerName(a.center), nums].filter(Boolean).join(' - '))),
           h('button', { class: 'icon-btn', 'aria-label': 'تعديل', html: Icons.get('pencil'), onclick: () => AgentModal.open(this.app, a.id, { edit: true, admin: true }) }),
           this.delBtn('حذف الوكيل', async row => {
             const n = s.violations.filter(v => v.agentId === a.id).length;
@@ -150,13 +150,13 @@ class AdminView extends View {
   /* ===== الموظفون ===== */
   staffTab(body) {
     const s = this.store;
-    body.innerHTML = `<div class="sadd"><input type="text" name="n" placeholder="اسم موظف جديد" aria-label="اسم موظف جديد"><input type="tel" name="p" placeholder="رقم الهاتف" dir="ltr" aria-label="رقم الهاتف"><button type="button" class="btn primary">${Icons.get('plus')} إضافة</button></div><div class="srows"></div>`;
-    const list = $('.srows', body), n = $('[name=n]', body), p = $('[name=p]', body);
+    body.innerHTML = `<div class="sadd"><input type="text" name="n" placeholder="اسم موظف جديد" aria-label="اسم موظف جديد"><button type="button" class="btn primary">${Icons.get('plus')} إضافة</button></div><div class="srows"></div>`;
+    const list = $('.srows', body), n = $('[name=n]', body);
     let newId = null, first = true;
     const edit = x => {
-      const a = h('input', { type: 'text', value: x.name, 'aria-label': 'الاسم' }), b = h('input', { type: 'tel', value: x.phone || '', dir: 'ltr', 'aria-label': 'رقم الهاتف' });
-      const node = h('div', { class: 'dlg' }, h('h2', {}, 'تعديل الموظف'), h('label', { class: 'field' }, h('span', {}, 'الاسم'), a), h('label', { class: 'field' }, h('span', {}, 'رقم الهاتف'), b),
-        h('div', { class: 'dlg-actions' }, h('button', { class: 'btn primary', onclick: () => { if (!a.value.trim()) return Toast.show('اكتب الاسم', 'error'); s.updateStaff(x.id, a.value, b.value); Toast.show('تم التعديل'); m.close(); } }, 'حفظ'), h('button', { class: 'btn ghost', onclick: () => m.close() }, 'إلغاء')));
+      const a = h('input', { type: 'text', value: x.name, 'aria-label': 'الاسم' });
+      const node = h('div', { class: 'dlg' }, h('h2', {}, 'تعديل الموظف'), h('label', { class: 'field' }, h('span', {}, 'الاسم'), a),
+        h('div', { class: 'dlg-actions' }, h('button', { class: 'btn primary', onclick: () => { if (!a.value.trim()) return Toast.show('اكتب الاسم', 'error'); s.updateStaff(x.id, a.value); Toast.show('تم التعديل'); m.close(); } }, 'حفظ'), h('button', { class: 'btn ghost', onclick: () => m.close() }, 'إلغاء')));
       const m = Modal.open(node, { variant: 'dialog' });
     };
     const paint = () => {
@@ -164,7 +164,7 @@ class AdminView extends View {
       if (!s.staff.length) list.append(h('p', { class: 'muted empty' }, 'لا يوجد موظفون.'));
       s.staff.forEach(x => {
         const r = h('div', { class: 'srow' }, h('span', { class: 'sav', 'aria-hidden': 'true' }, x.name.trim().charAt(0)),
-          h('div', { class: 'amain' }, h('strong', {}, x.name), x.phone ? h('small', { dir: 'ltr' }, x.phone) : null),
+          h('div', { class: 'amain' }, h('strong', {}, x.name), null),
           h('button', { class: 'icon-btn', 'aria-label': 'تعديل', html: Icons.get('pencil'), onclick: () => edit(x) }),
           this.delBtn('حذف', async row => {
             if (await Dialog.confirm({ title: 'حذف الموظف؟', text: `سيُحذف "${x.name}" من الخيارات. الاستمارات السابقة تحتفظ باسمه.`, ok: 'حذف', danger: true })) { await Fx.out(row); s.removeStaff(x.id); Toast.show('تم الحذف', 'del'); }
@@ -177,7 +177,7 @@ class AdminView extends View {
     };
     $('.sadd .btn', body).addEventListener('click', () => {
       if (!n.value.trim()) { Fx.shake(n); return Toast.show('اكتب اسم الموظف', 'error'); }
-      newId = s.addStaff(n.value, p.value).id; n.value = p.value = ''; paint(); Toast.show('تمت إضافة الموظف', 'add');
+      newId = s.addStaff(n.value).id; n.value = ''; paint(); Toast.show('تمت إضافة الموظف', 'add');
     });
     paint();
     return paint;

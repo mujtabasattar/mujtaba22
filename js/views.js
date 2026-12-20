@@ -277,7 +277,6 @@ class AgentEditor {
   build() {
     const a = this.agent, s = this.store;
     const el = this.el = h('div', { class: 'editor' });
-    const phones = Phone.list(a.phone);
     el.innerHTML = `
       <div class="rating-box">
         <div class="gauge-slot"></div>
@@ -292,10 +291,7 @@ class AgentEditor {
         <button type="button" class="btn ghost sm ag-add">${Icons.get('plus')} إضافة وكالة</button></div>
       <label class="field"><span>المركز</span><select name="center">${s.centers.map(c => `<option value="${c.no}" ${c.no === a.center ? 'selected' : ''}>${esc(c.name)} - ${c.no}</option>`).join('')}</select></label>
       <label class="field"><span>العنوان</span><input name="address" value="${esc(a.address)}" autocomplete="off"></label>
-      <label class="field"><span>رقم الهاتف</span>
-        <span class="phone-line"><input name="phone" value="${esc(a.phone)}" inputmode="tel" dir="ltr" autocomplete="off">
-        <span class="calls">${phones.map(n => `<a class="call-btn" href="tel:${Phone.tel(n)}">${Icons.get('phone')} اتصال</a>`).join('')}</span></span></label>
-      <div class="field"><span>موقع الوكيل</span><div class="loc-slot"></div></div>
+            <div class="field"><span>موقع الوكيل</span><div class="loc-slot"></div></div>
       <label class="field"><span>ملاحظات عن الوكيل</span><textarea name="notes" rows="3" placeholder="${this.mode === 'view' ? '' : 'اكتب ملاحظاتك هنا'}">${esc(a.notes)}</textarea></label>
       <div class="editor-actions"></div>`;
     this.ags = (a.agencies || []).map(x => ({ ...x }));
@@ -355,7 +351,7 @@ class AgentEditor {
 
   cancel() {
     const a = this.agent;
-    ['name', 'center', 'address', 'phone', 'notes'].forEach(k => { $(`[name=${k}]`, this.el).value = a[k] || ''; });
+    ['name', 'center', 'address', 'notes'].forEach(k => { $(`[name=${k}]`, this.el).value = a[k] || ''; });
     this.ags = (a.agencies || []).map(x => ({ ...x })); this.renderAgs();
     this.attach.loc = a.loc || null;
     this.slider.value = Tier.clamp(a.rating); this.paintSlider(); this.gauge.set(a.rating);
@@ -364,7 +360,7 @@ class AgentEditor {
 
   read() {
     const g = n => $(`[name=${n}]`, this.el).value.trim();
-    return { name: g('name'), agencies: this.ags.filter(x => x.no.trim()).map(x => ({ no: x.no.trim(), kind: x.kind })), center: g('center'), address: g('address'), phone: g('phone'), notes: g('notes'), rating: Tier.clamp(this.slider.value), loc: this.attach.loc };
+    return { name: g('name'), agencies: this.ags.filter(x => x.no.trim()).map(x => ({ no: x.no.trim(), kind: x.kind })), center: g('center'), address: g('address'), notes: g('notes'), rating: Tier.clamp(this.slider.value), loc: this.attach.loc };
   }
 
   save() {
@@ -437,7 +433,7 @@ class AgentsView extends View {
     el.append(this.header('الوكلاء', { actions: `<a class="icon-btn" href="#/admin/agents" aria-label="إدارة الوكلاء من لوحة التحكم">${Icons.get('lock')}</a>` }));
     el.insertAdjacentHTML('beforeend', `
       <div class="filters">
-        <label class="search">${Icons.get('search')}<input type="search" placeholder="ابحث بالاسم أو الهاتف أو رقم الوكالة" aria-label="بحث"></label>
+        <label class="search">${Icons.get('search')}<input type="search" placeholder="ابحث بالاسم أو رقم الوكالة" aria-label="بحث"></label>
         <div class="sel2">
           <label class="select"><select class="center-sel" aria-label="المركز"><option value="">كل المراكز</option>${s.centers.map(c => `<option value="${c.no}">${esc(c.name)} - ${c.no}</option>`).join('')}</select></label>
           <label class="select"><select class="sort-sel" aria-label="الترتيب"><option value="">الترتيب الأصلي</option><option value="hi">الأعلى تقييماً</option><option value="lo">الأقل تقييماً</option><option value="name">حسب الاسم</option></select></label>
@@ -472,7 +468,7 @@ class AgentsView extends View {
     return el;
   }
 
-  static hay(a) { return Fmt.norm([a.name, a.address, a.phone, a.center, ...(a.agencies || []).map(x => x.no)].join(' ')); }
+  static hay(a) { return Fmt.norm([a.name, a.address, a.center, ...(a.agencies || []).map(x => x.no)].join(' ')); }
 
   apply() {
     const q = Fmt.norm(this.q.value).split(' ').filter(Boolean), c = this.sel.value;
@@ -505,15 +501,7 @@ class AgentsView extends View {
       $('h3', r).textContent = a.name;
       Balloon.update($('.balloon', r), a.rating);
       $('.addr', r).textContent = a.address || 'لا يوجد عنوان';
-      this.fillPhone(r, a);
     });
-  }
-
-  fillPhone(r, a) {
-    const ps = Phone.list(a.phone), box = $('.phone-box', r);
-    box.innerHTML = ps.length
-      ? ps.map(n => `<div class="phone-item"><span class="phone-btn" dir="ltr">${esc(n)}</span><a class="call-pill" href="tel:${Phone.tel(n)}">${Icons.get('phone')} اتصال</a></div>`).join('')
-      : `<span class="muted">لا يوجد رقم هاتف</span>`;
   }
 
   row(a) {
@@ -524,13 +512,12 @@ class AgentsView extends View {
         <h3></h3>
       </div>
       <div class="agent-body"><div class="inner">
-        <p class="addr"></p><div class="kchips"></div><div class="phone-box"></div>
+        <p class="addr"></p><div class="kchips"></div>
         <button type="button" class="btn sm agent-more">عرض كل التفاصيل</button>
       </div></div>`;
     $('h3', el).textContent = a.name;
     $('.addr', el).textContent = a.address || 'لا يوجد عنوان';
     $('.kchips', el).innerHTML = Kind.chips(a);
-    this.fillPhone(el, a);
     /* لا توسّع ولا فتح بالضغط العشوائي: النافذة تُفتح بالزر فقط */
     $('.agent-more', el).addEventListener('click', () => AgentModal.open(this.app, a.id));
     return el;
@@ -543,7 +530,7 @@ class AddAgentView extends View {
     if (!Lock.open) { setTimeout(() => this.app.go('#/admin/agents'), 0); return h('div'); }
     const el = h('section', { class: 'add' });
     el.append(this.header('إضافة وكيل', { back: '#/admin/agents' }));
-    const blank = { name: '', agencies: [{ no: '', kind: 'food' }], center: this.store.centers[0].no, address: '', phone: '', notes: '', rating: 50 };
+    const blank = { name: '', agencies: [{ no: '', kind: 'food' }], center: this.store.centers[0].no, address: '', notes: '', rating: 50 };
     const ed = new AgentEditor(this.store, blank, {
       mode: 'create',
       onSave: d => {
