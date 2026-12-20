@@ -14,9 +14,40 @@ Object.assign(Icons.p, {
 });
 
 class Auth {
-  static PIN = '2008';
   static KEY = 'maysan.cred';
+  /* بصمة الرمز الافتراضي فقط (لا يُخزَّن الرمز نفسه). تُستبدل ببصمة الرمز الجديد عند تغييره من الإعدادات */
+  static DEFAULT = { s: '8c04147ecdcafc7be18f65fa52e92b6e0ad011d9145a3fabd5450e99598ce6a5', f: 'f:1b9ec032f2f354' };
   static get saved() { try { return JSON.parse(localStorage.getItem(Auth.KEY)); } catch (e) { return null; } }
+  static fnv(str) {
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+  }
+  /* بصمة الرمز: SHA-256 عند توفر التشفير (HTTPS)، وإلا بصمة بسيطة احتياطية */
+  static async pinHash(pin) {
+    const s = 'maysan-pin|' + pin;
+    if (self.crypto && crypto.subtle) {
+      const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+      return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+    }
+    return 'f:' + Auth.fnv(s);
+  }
+  static async checkPin(pin) {
+    const h = await Auth.pinHash(pin), sv = Auth.saved;
+    if (sv && sv.pin) return h === sv.pin;
+    return h === Auth.DEFAULT.s || h === Auth.DEFAULT.f;
+  }
+  static async setPin(pin) { localStorage.setItem(Auth.KEY, JSON.stringify({ ...(Auth.saved || {}), pin: await Auth.pinHash(pin) })); }
+  /* قفل مؤقت بعد محاولات خاطئة متتالية */
+  static lockLeft() { return Math.max(0, (+sessionStorage.getItem('maysan.lock') || 0) - Date.now()); }
+  static fail() {
+    const n = (+sessionStorage.getItem('maysan.fails') || 0) + 1;
+    if (n >= 5) { sessionStorage.setItem('maysan.fails', '0'); sessionStorage.setItem('maysan.lock', String(Date.now() + 30000)); }
+    else sessionStorage.setItem('maysan.fails', String(n));
+  }
+  static ok() { sessionStorage.removeItem('maysan.fails'); }
   static async hash(s) {
     if (self.crypto && crypto.subtle) {
       const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('maysan|' + s));
@@ -27,6 +58,10 @@ class Auth {
 }
 
 class Files {
+  static backup(store) {
+    Files.download(`maysan-backup-${Files.stamp()}.json`, new Blob([JSON.stringify(store.exportData())], { type: 'application/json' }));
+    localStorage.setItem('maysan.lastBackup', String(Date.now()));
+  }
   static stamp() { return new Date().toISOString().slice(0, 10); }
   static async download(name, blob) {
     try { const dl = window.claude && claude.use ? await claude.use('downloads') : null; if (dl) { await dl.save({ filename: name, data: blob }); return; } } catch (e) {}
@@ -227,10 +262,10 @@ class Printer {
     const url = f => new URL(f, document.baseURI).href;
     const e = esc, withNotes = !!opts.notes;
     const bad = rows.filter(r => r.viols.length).length;
-    const dt = ts => ts ? Fmt.when(ts) : '<span class="no">لم تتم الزيارة</span>';
+    const dt = ts => ts ? Fmt.whenAr(ts) : '<span class="no">لم تتم الزيارة</span>';
     const body = rows.map((r, i) => `<tr>
-      <td class="n">${i + 1}</td><td class="nm">${e(r.name)}</td><td class="dt">${r.at ? e(Fmt.when(r.at)) : '<span class="no">لم تتم الزيارة</span>'}</td>
-      <td class="vl">${r.viols.length ? r.viols.map(v => `<div class="v">${e(v.type)}${opts.violDates ? `<small> (${e(Fmt.when(v.at))})</small>` : ''}</div>`).join('') : '<span class="ok">لا توجد مخالفة</span>'}</td>
+      <td class="n">${i + 1}</td><td class="nm">${e(r.name)}</td><td class="dt">${r.at ? e(Fmt.whenAr(r.at)) : '<span class="no">لم تتم الزيارة</span>'}</td>
+      <td class="vl">${r.viols.length ? r.viols.map(v => `<div class="v">${e(v.type)}${opts.violDates ? `<small> (${e(Fmt.whenAr(v.at))})</small>` : ''}</div>`).join('') : '<span class="ok">لا توجد مخالفة</span>'}</td>
       ${withNotes ? `<td class="nt">${e(r.notes || '')}</td>` : ''}</tr>`).join('');
     const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${e(title)}</title><style>
       @font-face{font-family:"Readex Pro";src:url(${url('fonts/readex-arabic.woff2')}) format("woff2");font-weight:100 700;unicode-range:U+0600-06FF,U+0750-077F,U+FB50-FDFF,U+FE70-FEFF,U+200C-200F}
@@ -262,7 +297,7 @@ class Printer {
       .sum div{flex:1;padding:7px 10px;border:1px solid #b9c7e6;background:#f8faff;text-align:center}
       .sum b{display:block;font-size:14pt;color:#1e3a8a}
       </style></head><body>
-      <div class="hd"><div><h1>${e(title)}</h1><p class="sub">${e(subtitle)}</p></div><div class="meta">تاريخ الطباعة<br>${e(Fmt.when(Date.now()))}</div></div>
+      <div class="hd"><div><h1>${e(title)}</h1><p class="sub">${e(subtitle)}</p></div><div class="meta">تاريخ الطباعة<br>${e(Fmt.whenAr(Date.now()))}</div></div>
       <table><colgroup><col style="width:34px"></colgroup><thead><tr><th class="n" style="color:#fff">ت</th><th>${opts.mill ? 'اسم المطحنة' : 'اسم الوكيل'}</th><th>تاريخ الزيارة</th><th>المخالفات</th>${withNotes ? '<th>ملاحظات</th>' : ''}</tr></thead><tbody>${body}</tbody></table>
       <div class="sum"><div><b>${rows.length}</b>${opts.mill ? 'عدد المطاحن' : 'عدد الوكلاء'}</div><div><b>${rows.length - bad}</b>بلا مخالفات</div><div><b>${bad}</b>عليهم مخالفات</div></div>
       </body></html>`;

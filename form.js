@@ -13,7 +13,9 @@ class FormSpec {
     'ملاحظة سجل الزيارات وختم الوكالة',
     'هل يتقاضى الوكيل مبالغ الحصة حسب ما مقرر للفرد الواحد (غ و ط)'
   ];
-  static MILLS = ['مطحنة العزير الاهلية', 'مطحنة الميمونه الاهلية', 'مطحنة الريان الاهلية', 'مطحنة زهرة ميسان الاهلية', 'مطحنة الفرج الاهلية',
+  /* قائمة المطاحن الافتراضية؛ القائمة الفعلية تُدار من لوحة التحكم */
+  static get MILLS() { const st = window.app && window.app.store; return st && st.db.mills ? st.millNames : FormSpec.MILLS0; }
+  static MILLS0 = ['مطحنة العزير الاهلية', 'مطحنة الميمونه الاهلية', 'مطحنة الريان الاهلية', 'مطحنة زهرة ميسان الاهلية', 'مطحنة الفرج الاهلية',
     'مطحنة ميسان الاهلية', 'مطحنة الشهباء الاهلية', 'مطحنة الكحلاء الاهلية', 'مطحنة درع الجنوب الاهلية', 'مطحنة نضال طالب الاهلية', 'مطحنة العمارة الحكومية'];
   static FOOD = ['الرز', 'السكر', 'معجون الطماطم', 'زيت الطعام', 'حمص', 'فاصوليا', 'عدس'];
 
@@ -50,7 +52,7 @@ class FormSpec {
 }
 
 class VisitForm {
-  static open(app, a, { form = null, edit = false, onSubmit }) {
+  static open(app, a, { form = null, edit = false, readonly = false, onSubmit }) {
     const store = app.store;
     const f = form ? JSON.parse(JSON.stringify(form)) : FormSpec.blank(store, a);
     const root = h('div', { class: 'vform' });
@@ -184,7 +186,20 @@ class VisitForm {
       onSubmit && onSubmit(out);
       m.close();
     };
+    if (readonly) FormRO.lock(root, 'عرض استمارة الزيارة');
     const m = Modal.open(root, { variant: 'sheet tall' });
+  }
+}
+
+/* عرض الاستمارة للقراءة فقط (التعديل من لوحة التحكم) */
+class FormRO {
+  static lock(root, title) {
+    root.classList.add('ro');
+    const t = $('.vf-bar h2', root); if (t) t.textContent = title;
+    $$('input,textarea,select', root).forEach(x => { x.disabled = true; });
+    root.addEventListener('click', e => { if (!e.target.closest('[data-a=close]')) { e.stopImmediatePropagation(); if (e.target.closest('.seg-b,.ktog-b')) Lock.need(); } }, true);
+    const bar = $('.vf-bar', root);
+    bar && bar.insertAdjacentHTML('afterend', `<p class="ro-note">${Icons.get('lock')}<span>عرض فقط. التعديل من لوحة التحكم.</span></p>`);
   }
 }
 
