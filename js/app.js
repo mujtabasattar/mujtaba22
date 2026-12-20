@@ -124,6 +124,7 @@ class App {
     const node = v.render();
     node.classList.add('enter');
     [...node.children].slice(0, 14).forEach((c, i) => c.style.setProperty('--i', i));
+    node.append(h('footer', { class: 'ver-note' }, h('b', {}, 'إصدار تجريبي'), h('span', {}, 'تم التصميم من قبل مجتبى ستار بلعوط')));
     this.root.append(node);
     Fx.count(node);
   }
