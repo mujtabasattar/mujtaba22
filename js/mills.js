@@ -249,16 +249,12 @@ class AboutView extends View {
   render() {
     const el = h('section', { class: 'about' });
     el.append(this.header('حول', { back: '#/home' }));
-    const msg = encodeURIComponent('السلام عليكم، أريد التبليغ عن خطأ في تطبيق قاعدة بيانات الوكلاء والمطاحن - ميسان:\n');
     el.insertAdjacentHTML('beforeend', `
       <section class="set-card about-head"><img src="icons/icon-192.png" alt="" width="72" height="72"><h2>قاعدة بيانات الوكلاء والمطاحن</h2><p class="muted">دائرة الرقابة التجارية والمالية — فرع ميسان</p></section>
       <section class="set-card"><h2>حول التطبيق</h2>
         <p class="muted">تطبيق يساعد فرق الرقابة على إدارة بيانات وكلاء المواد الغذائية والطحين والمطاحن الحكومية والأهلية، وتسجيل الزيارات الميدانية بالاستمارات الوزارية للوكلاء والمطاحن، ومتابعة المخالفات وسجل الرحلات، مع الطباعة والتصدير إلى PDF وإكسل، ونسخ احتياطي للبيانات.</p></section>
       <section class="set-card"><h2>وزارة التجارة</h2>
         <p class="muted">وزارة التجارة، دائرة الرقابة التجارية والمالية، شعبة رقابة الوكلاء، قسم رقابة الفروع، فرع رقابة ميسان.</p></section>
-      <section class="set-card"><h2>التبليغ عن خطأ</h2>
-        <p class="muted">إذا لاحظت خطأً أو مشكلة في التطبيق، اضغط الزر وسيفتح واتساب برسالة جاهزة.</p>
-        <a class="btn primary wide" href="https://wa.me/9647747266681?text=${msg}" target="_blank" rel="noopener"><span dir="ltr">07747266681</span> - تبليغ عبر واتساب</a></section>
       <p class="credit">تم التصميم من قبل مجتبى ستار بلعوط</p>`);
     return el;
   }
